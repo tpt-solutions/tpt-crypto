@@ -103,12 +103,12 @@ SIMD follow-up lands.
 | `ml-dsa-65/sign`       | ≥ 2 kops/s                          | pending |
 | `ml-dsa-65/verify`     | ≥ 1 kops/s                          | pending |
 | `ml-dsa-44/sign`       | ≥ 4 kops/s                          | pending |
-| `ed25519/sign`         | ≥ 10 kops/s                         | 255 µs (~3.9 kops/s) — below target (was 6.2 ms before caching curve `d` / base point) |
-| `ed25519/verify`       | ≥ 5 kops/s                          | 0.61 ms (~1.6 kops/s) — below target (was 9.1 ms; Tonelli–Shanks no longer searches for a non-residue per sqrt) |
-| `ecdsa-p256/sign`      | ≥ 3 kops/s                          | 339 µs (~2.9 kops/s) — close to target |
-| `ecdsa-p384/sign`      | ≥ 1.5 kops/s                        | 1.83 ms (~548 ops/s) — below target |
-| `bls12-381/sign`       | ≥ 1 kops/s (pairing-dominated)      | 2.2 ms (~460 ops/s) — below target (G2 hash-to-curve 1.1 ms + 4-bit-window constant-time G2 scalar mult ~1 ms) |
-| `bls12-381/verify`     | ≥ 500 ops/s                         | ~3.5 ms (~290 ops/s) — below target (projective Miller loop, sparse lines, Karatsuba tower, Frobenius + cyclotomic final exp) |
+| `ed25519/sign`         | ≥ 10 kops/s                         | 239 µs (~4.2 kops/s) — below target (was 6.2 ms before caching curve `d` / base point) |
+| `ed25519/verify`       | ≥ 5 kops/s                          | 0.45 ms (~2.2 kops/s) — below target (was 9.1 ms; Tonelli–Shanks no longer searches for a non-residue per sqrt) |
+| `ecdsa-p256/sign`      | ≥ 3 kops/s                          | 195 µs (~5.1 kops/s) — meets target |
+| `ecdsa-p384/sign`      | ≥ 1.5 kops/s                        | 0.66 ms (~1.5 kops/s) — close to target |
+| `bls12-381/sign`       | ≥ 1 kops/s (pairing-dominated)      | 1.78 ms (~560 ops/s) — below target (G2 hash-to-curve 1.1 ms + 4-bit-window constant-time G2 scalar mult ~1 ms) |
+| `bls12-381/verify`     | ≥ 500 ops/s                         | ~3.0 ms (~340 ops/s) — below target (projective Miller loop, sparse lines, Karatsuba tower, Frobenius + cyclotomic final exp) |
 | `bls12-381/verify-agg` | ≥ 300 aggregate-verifications/s (n=64) | 4.8 ms (~210/s) — below target (single shared final exponentiation; hash-to-curve ~2 ms is now a major share) |
 
 ---

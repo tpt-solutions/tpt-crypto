@@ -87,76 +87,63 @@ impl<P: FieldParams> FieldElement<P> {
         let p = &P::MODULUS;
         let mu = Self::MU;
         let n = P::LIMBS;
-        // t = a * b as a (up to) 2n-limb integer.
-        let mut t = [0u64; 2 * MAX_LIMBS + 2];
+
+        // `r = t + a·b + c`, split into `(low, high)`. The maximum
+        // `(2^64-1) + (2^64-1)^2 + (2^64-1) = 2^128 - 1` never overflows `u128`.
+        #[inline(always)]
+        fn mac(t: u64, a: u64, b: u64, c: u64) -> (u64, u64) {
+            let r = (t as u128) + (a as u128) * (b as u128) + (c as u128);
+            (r as u64, (r >> 64) as u64)
+        }
+
+        // Coarsely integrated operand scanning (CIOS, Koç et al.): interleave the
+        // multiplication row and the reduction row so the accumulator needs only
+        // `n + 2` limbs. All loop bounds are fixed by the modulus size.
+        let mut t = [0u64; MAX_LIMBS + 2];
         let mut i = 0;
         while i < n {
             let ai = a[i];
-            // Each 128-bit product is split into low/high limbs so the per-limb
-            // accumulation never exceeds `u128`. A `u128` carry here would let
-            // `t[i+j] + ai*b[j] + carry` wrap, corrupting the high limbs — a bug
-            // that surfaces for 6-limb (P-384) fields.
-            let mut carry: u128 = 0;
+            let mut carry = 0u64;
             let mut j = 0;
             while j < n {
-                let plo = ai.wrapping_mul(b[j]);
-                let phi = (((ai as u128) * (b[j] as u128)) >> 64) as u64;
-                let sum = (t[i + j] as u128) + (plo as u128) + carry;
-                t[i + j] = sum as u64;
-                carry = (sum >> 64) + (phi as u128);
+                let (lo, hi) = mac(t[j], ai, b[j], carry);
+                t[j] = lo;
+                carry = hi;
                 j += 1;
             }
-            let mut k = i + n;
-            let mut c = carry;
-            while c != 0 {
-                let sum = (t[k] as u128) + c;
-                t[k] = sum as u64;
-                c = sum >> 64;
-                k += 1;
-            }
-            i += 1;
-        }
-        // Montgomery reduction: for i in 0..n, m = t[i]*mu mod 2^64, t += m*p (into
-        // the 2n-limb buffer), shifting the result one limb right each step.
-        i = 0;
-        while i < n {
-            let m = t[i].wrapping_mul(mu);
-            // `m` is only ever used modulo 2^64, so keep it a `u64`. The product
-            // `m*p[j]` is split into low/high limbs so the per-limb accumulation
-            // stays within `u128` (see the operand-scan loop above).
-            let mut carry: u128 = 0;
-            let mut j = 0;
+            let (s, c) = t[n].overflowing_add(carry);
+            t[n] = s;
+            t[n + 1] = c as u64;
+
+            let m = t[0].wrapping_mul(mu);
+            let (_, mut carry) = mac(t[0], m, p[0], 0);
+            let mut j = 1;
             while j < n {
-                let plo = m.wrapping_mul(p[j]);
-                let phi = (((m as u128) * (p[j] as u128)) >> 64) as u64;
-                let sum = (t[i + j] as u128) + (plo as u128) + carry;
-                t[i + j] = sum as u64;
-                carry = (sum >> 64) + (phi as u128);
+                let (lo, hi) = mac(t[j], m, p[j], carry);
+                t[j - 1] = lo;
+                carry = hi;
                 j += 1;
             }
-            let mut k = i + n;
-            let mut c = carry;
-            while c != 0 {
-                let sum = (t[k] as u128) + c;
-                t[k] = sum as u64;
-                c = sum >> 64;
-                k += 1;
-            }
+            let (s, c) = t[n].overflowing_add(carry);
+            t[n - 1] = s;
+            t[n] = t[n + 1] + c as u64;
             i += 1;
         }
-        // The reduced value lives in t[n..2n]; copy it out. When `n == MAX_LIMBS`
-        // the SOS reduction can leave an (n+1)-th overflow limb at `t[2n]` (the
-        // result is in `[0, 2p)` and `2p` needs `64·n + 1` bits) — capture it so
-        // the final conditional subtraction below cannot drop the top bit.
+
+        // The result is in `t[0..=n]` and lies in `[0, 2p)`: `t[n]` is the
+        // overflow limb. Conditionally subtract `p` in constant time.
         let mut out = [0u64; MAX_LIMBS];
         let mut idx = 0;
-        while idx < MAX_LIMBS {
-            out[idx] = t[n + idx];
+        while idx < n {
+            out[idx] = t[idx];
             idx += 1;
         }
-        let carry_hi = t[2 * n];
-        // Final conditional subtraction of `p` (the reduction leaves a value in
-        // [0, 2p)). Compare `carry_hi:out` against `p` (zero-extended) and select.
+        let carry_hi = t[n];
+        // For `n < MAX_LIMBS` fold the overflow word into limb `n` so the borrow
+        // chain below cancels it; for `n == MAX_LIMBS` it stays separate.
+        if n < MAX_LIMBS {
+            out[n] = carry_hi;
+        }
         let mut sub = [0u64; MAX_LIMBS];
         let mut borrow: u64 = 0;
         let mut idx2 = 0;
@@ -168,11 +155,9 @@ impl<P: FieldParams> FieldElement<P> {
             borrow = (b1 | b2) as u64;
             idx2 += 1;
         }
-        // Subtract `p` iff the full value is `>= p`: that is `carry_hi != 0`
-        // (value `>= 2^{64n} > p`) or the borrow-free path (`out >= p`). When
-        // `carry_hi == 1` the borrow from `out - p` is cancelled by the overflow
-        // limb, so `sub` already holds the correct wrapped result.
-        let ge = Choice::from_bool(carry_hi != 0 || borrow == 0);
+        // Subtract iff the full value is `>= p`: no borrow (the overflow word is
+        // already part of `out` unless `n == MAX_LIMBS`), or a separate overflow.
+        let ge = Choice::from_bool((n == MAX_LIMBS && carry_hi != 0) || borrow == 0);
         let mut res = [0u64; MAX_LIMBS];
         let mut idx3 = 0;
         while idx3 < MAX_LIMBS {
