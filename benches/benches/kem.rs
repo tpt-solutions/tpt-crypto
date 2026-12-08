@@ -64,5 +64,62 @@ fn kem(c: &mut Criterion) {
     g.finish();
 }
 
-criterion_group!(benches, kem);
+/// Hybrid X-Wing (X25519 + ML-KEM-768) and HPKE base-mode benchmarks.
+fn hybrid_and_hpke(c: &mut Criterion) {
+    use tpt_crypto_curve::X25519;
+    use tpt_crypto_kem::hpke::{setup_base_receiver, setup_base_sender, AeadAlgorithm};
+    use tpt_crypto_kem::xwing;
+
+    let mut g = c.benchmark_group("hybrid");
+    g.throughput(Throughput::Elements(1));
+
+    {
+        let mut rng = BenchRng(0xC0FF_EE00_1234_5678);
+        let (pk, sk) = xwing::keygen(&mut rng);
+        g.bench_function("xwing/keygen", |b| {
+            let mut r = BenchRng(4);
+            b.iter(|| core::hint::black_box(xwing::keygen(&mut r)))
+        });
+        g.bench_function("xwing/encaps", |b| {
+            let mut r = BenchRng(5);
+            b.iter(|| core::hint::black_box(xwing::encapsulate(&pk, &mut r).unwrap()))
+        });
+        let (_ss, ct) = xwing::encapsulate(&pk, &mut rng).unwrap();
+        g.bench_function("xwing/decaps", |b| {
+            b.iter(|| core::hint::black_box(xwing::decapsulate(&sk, &ct)))
+        });
+    }
+
+    {
+        // Receiver's X25519 key pair for HPKE base mode.
+        let sk_r = [0x42u8; 32];
+        let pk_r = X25519::diffie_hellman(&sk_r, &X25519::BASE);
+        let plaintext = [0x5Au8; 1024];
+        g.bench_function("hpke-base-chacha20poly1305/setup+seal-1kb", |b| {
+            let mut r = BenchRng(6);
+            b.iter(|| {
+                let (enc, mut ctx) =
+                    setup_base_sender(AeadAlgorithm::ChaCha20Poly1305, &pk_r, b"bench", &mut r)
+                        .unwrap();
+                let ct = ctx.seal(b"", &plaintext).unwrap();
+                core::hint::black_box((enc, ct))
+            })
+        });
+        let mut r = BenchRng(7);
+        let (enc, _) =
+            setup_base_sender(AeadAlgorithm::ChaCha20Poly1305, &pk_r, b"bench", &mut r).unwrap();
+        g.bench_function("hpke-base-chacha20poly1305/setup-receiver", |b| {
+            b.iter(|| {
+                core::hint::black_box(
+                    setup_base_receiver(AeadAlgorithm::ChaCha20Poly1305, &enc, &sk_r, b"bench")
+                        .unwrap(),
+                )
+            })
+        });
+    }
+
+    g.finish();
+}
+
+criterion_group!(benches, kem, hybrid_and_hpke);
 criterion_main!(benches);

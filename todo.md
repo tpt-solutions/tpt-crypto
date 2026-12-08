@@ -1002,8 +1002,8 @@ Each item is its own commit so any can be dropped.
       RFC 9180 §5.1. Open items:
       - [ ] Hybrid KEM (X25519 + ML-KEM-768) as an HPKE KEM, once the X-Wing draft
             publishes test vectors (its current vectors are a placeholder).
-      - [ ] Benchmark row in `benches/BUDGET.md`.
-      Remaining gap: hybrid KEM as an HPKE KEM (waits on X-Wing vectors), and a benchmark row.
+      - [x] Benchmark row in `benches/BUDGET.md` (HPKE base setup+seal and setup-receiver; quick run).
+      Remaining gap: hybrid KEM as an HPKE KEM (waits on X-Wing vectors).
 - [~] Key encoding module: DER / PEM / SPKI / PKCS#8 for Ed25519, P-256/384 and RSA public
       keys (closes the RSA SPKI gap); optional JWK. Strict minimal DER; fuzz targets added.
       - [x] `tpt-crypto-sig::encoding`: Ed25519 SPKI + PKCS#8 (RFC 8410), RSA SPKI (RFC 8017),
@@ -1022,7 +1022,7 @@ Each item is its own commit so any can be dropped.
       - [x] Fuzz target for parameter / length inputs: `fuzz/fuzz_targets/argon2id_params.rs`
             (invalid parameters must return `Err`; valid small runs must be deterministic).
             Type-checked only; not run, since libFuzzer needs the ASan runtime absent here.
-      - [ ] Benchmark row in `benches/BUDGET.md`.
+      - [x] Benchmark row in `benches/BUDGET.md` (`argon2id/m4096-t1-p1`, quick run).
 - [x] `tpt_crypto::selftest::run()` power-on KATs. One RFC/FIPS vector each for SHA-256, HMAC, HKDF, X25519 and Ed25519 (inlined, so it works without a filesystem). Covers the classical set only; no ML-KEM / ML-DSA vectors yet.
 - [~] Policy profile features `profile-cnsa2` / `profile-modern` (sig + facade).
       - [x] RSA minimum modulus: 2048 (`profile-modern`) / 3072 (`profile-cnsa2`); tests in `tests/rsa_profile.rs`.

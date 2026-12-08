@@ -46,6 +46,7 @@ SIMD follow-up lands.
 | `sha3-256/1kb`          | ≥ 2 GB/s                                  | 2.10 µs (~0.45 GiB/s) | below target (portable) |
 | `k12/1kb`               | ≥ 2 GB/s                                  | 1.83 µs (~0.52 GiB/s) | below target (portable) |
 | `shake128/1kb`          | —                                         | 1.86 µs (~0.51 GiB/s) | recorded |
+| `argon2id/m4096-t1-p1`  | —                                         | 4.06 ms (~246 /s) | recorded (quick run; 4 MiB, t=1, p=1 — not a production cost) |
 
 ---
 
@@ -92,6 +93,11 @@ SIMD follow-up lands.
 | `ml-kem-768/keygen`    | ≥ 2 kops/s | 125 µs (~8.0 kops/s) | meets target |
 | `ml-kem-768/encaps`    | ≥ 1.5 kops/s                        | 97 µs (~10.3 kops/s) | meets target |
 | `ml-kem-1024/keygen`   | —                                   | 145 µs (~6.9 kops/s) | recorded |
+| `hybrid/xwing/keygen`  | —                                   | 250 µs (~4.0 kops/s) | recorded (quick run) |
+| `hybrid/xwing/encaps`  | —                                   | 440 µs (~2.3 kops/s) | recorded (quick run) |
+| `hybrid/xwing/decaps`  | —                                   | 556 µs (~1.8 kops/s) | recorded (quick run) |
+| `hybrid/hpke-base-chacha20poly1305/setup+seal-1kb` | — | 338 µs (~3.0 kops/s) | recorded (quick run) |
+| `hybrid/hpke-base-chacha20poly1305/setup-receiver` | — | 319 µs (~3.1 kops/s) | recorded (quick run) |
 
 
 ---
