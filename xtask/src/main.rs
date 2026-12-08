@@ -1132,6 +1132,30 @@ fn is_probe_label(name: &str) -> bool {
         .any(|(i, _)| i > 0 && name.as_bytes()[i - 1].is_ascii_digit())
 }
 
+/// Every `<prefix>*.s` file under `dir`, searched recursively.
+fn find_asm(dir: &std::path::Path, prefix: &str) -> Vec<std::path::PathBuf> {
+    let mut found = Vec::new();
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&d) else {
+            continue;
+        };
+        for e in entries.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if p.extension().is_some_and(|x| x == "s")
+                && p.file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|n| n.starts_with(prefix))
+            {
+                found.push(p);
+            }
+        }
+    }
+    found
+}
+
 fn ct_asm_one(pkg: &str, target: &str, strict: bool) -> Result<String, String> {
     // Cargo treats the test target as up to date and does not re-emit assembly, so
     // clean the package first and remove any earlier output. Otherwise the scan
@@ -1139,19 +1163,13 @@ fn ct_asm_one(pkg: &str, target: &str, strict: bool) -> Result<String, String> {
     let _ = Command::new("cargo")
         .args(["clean", "--release", "-p", pkg])
         .status();
-    let deps = std::path::Path::new("target/release/deps");
+    // Cargo's location for `--emit asm` output varies by version and layout: it is
+    // `target/release/deps/` on some toolchains and `target/release/build/<pkg>/<hash>/out/`
+    // on others. Search the whole release tree instead of one hardcoded directory.
+    let release = std::path::Path::new("target/release");
     let prefix = format!("{}-", target.replace('-', "_"));
-    if let Ok(entries) = std::fs::read_dir(deps) {
-        for e in entries.flatten() {
-            let p = e.path();
-            let stale = p.extension().is_some_and(|x| x == "s")
-                && p.file_name()
-                    .and_then(|n| n.to_str())
-                    .is_some_and(|n| n.starts_with(&prefix));
-            if stale {
-                let _ = std::fs::remove_file(&p);
-            }
-        }
+    for p in find_asm(release, &prefix) {
+        let _ = std::fs::remove_file(&p);
     }
     let status = Command::new("cargo")
         .args([
@@ -1172,18 +1190,10 @@ fn ct_asm_one(pkg: &str, target: &str, strict: bool) -> Result<String, String> {
     if !status.success() {
         return Err("cargo rustc --emit asm failed".into());
     }
-    let asm = std::fs::read_dir(deps)
-        .map_err(|e| format!("{}: {e}", deps.display()))?
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| {
-            p.extension().is_some_and(|x| x == "s")
-                && p.file_name()
-                    .and_then(|n| n.to_str())
-                    .is_some_and(|n| n.starts_with(&prefix))
-        })
+    let asm = find_asm(release, &prefix)
+        .into_iter()
         .max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
-        .ok_or("no assembly file produced")?;
+        .ok_or_else(|| format!("no assembly file produced under {}", release.display()))?;
     let text = std::fs::read_to_string(&asm).map_err(|e| format!("{}: {e}", asm.display()))?;
 
     let mut current: Option<String> = None;
