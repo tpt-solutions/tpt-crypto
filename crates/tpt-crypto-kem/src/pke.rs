@@ -59,10 +59,10 @@ fn expand_d<P: MlKemParams>(d: &[u8; 32]) -> ([u8; 32], [u8; 32]) {
 pub fn derive_s_hat<P: MlKemParams>(d: &[u8; 32]) -> PolyVec {
     let (_rho, sigma) = expand_d::<P>(d);
     let mut s_hat = PolyVec::zero(P::K);
-    for i in 0..P::K {
+    for (i, slot) in s_hat.vec.iter_mut().enumerate() {
         let mut si = [0i32; N];
         cbd(&mut si, &sigma, i as u8, P::ETA1);
-        s_hat.vec[i] = ntt_p(&si);
+        *slot = ntt_p(&si);
     }
     s_hat
 }
@@ -75,39 +75,37 @@ pub fn kpke_keygen<P: MlKemParams>(d: &[u8; 32]) -> (Vec<u8>, Vec<u8>) {
     let (rho, sigma) = expand_d::<P>(d);
 
     let mut s = PolyVec::zero(P::K);
-    for i in 0..P::K {
-        cbd(&mut s.vec[i], &sigma, i as u8, P::ETA1);
+    for (i, si) in s.vec.iter_mut().enumerate() {
+        cbd(si, &sigma, i as u8, P::ETA1);
     }
     let mut e = PolyVec::zero(P::K);
-    for i in 0..P::K {
+    for (i, ei) in e.vec.iter_mut().enumerate() {
         // FIPS 203 Algorithm 13: `e` uses η₁ in K-PKE key generation.
-        cbd(&mut e.vec[i], &sigma, (P::K + i) as u8, P::ETA1);
+        cbd(ei, &sigma, (P::K + i) as u8, P::ETA1);
     }
 
     let mut s_hat = PolyVec::zero(P::K);
-    for j in 0..P::K {
-        s_hat.vec[j] = ntt_p(&s.vec[j]);
+    for (j, slot) in s_hat.vec.iter_mut().enumerate() {
+        *slot = ntt_p(&s.vec[j]);
     }
     let mut t_hat = PolyVec::zero(P::K);
-    for i in 0..P::K {
-        for j in 0..P::K {
+    for (i, t_i) in t_hat.vec.iter_mut().enumerate() {
+        for (j, s_hat_j) in s_hat.vec.iter().enumerate() {
             // Â[i][j] = SampleNTT(XOF(ρ, j, i)); already in the NTT domain.
             let a_hat = sample_ntt(&rho, j as u8, i as u8);
-            let prod = basemul_polys(&a_hat, &s_hat.vec[j]);
-            t_hat.vec[i] = poly_add(&t_hat.vec[i], &prod);
+            let prod = basemul_polys(&a_hat, s_hat_j);
+            *t_i = poly_add(t_i, &prod);
         }
         // `basemul` leaves an R^-1 deficit; lift the whole row back (reference
         // `polyvec_tomont`), then add the (already NTT-domain) error term.
-        poly_tomont(&mut t_hat.vec[i]);
+        poly_tomont(t_i);
         let e_hat = ntt_p(&e.vec[i]);
-        t_hat.vec[i] = poly_add(&t_hat.vec[i], &e_hat);
+        *t_i = poly_add(t_i, &e_hat);
     }
-    for i in 0..P::K {
-        let mut c = [0i32; N];
-        for (k, ck) in c.iter_mut().enumerate() {
-            *ck = freeze(t_hat.vec[i][k]);
+    for t_i in t_hat.vec.iter_mut() {
+        for x in t_i.iter_mut() {
+            *x = freeze(*x);
         }
-        t_hat.vec[i] = c;
     }
     let ek = encode_pk::<P>(&rho, &t_hat);
     let dk_pke = encode_poly_vec_12::<P>(&s_hat);
@@ -151,9 +149,9 @@ pub fn decode_poly_vec_12<P: MlKemParams>(bytes: &[u8]) -> Result<PolyVec, Error
 fn encode_pk<P: MlKemParams>(rho: &[u8; 32], t_hat: &PolyVec) -> Vec<u8> {
     let mut pk = vec![0u8; P::PK_LEN];
     let mut off = 0usize;
-    for i in 0..P::K {
+    for t_i in t_hat.vec.iter() {
         let mut buf = [0u8; 384];
-        pack_bits(&mut buf, &as_u32(&t_hat.vec[i]), 12);
+        pack_bits(&mut buf, &as_u32(t_i), 12);
         pk[off..off + 384].copy_from_slice(&buf);
         off += 384;
     }
@@ -168,8 +166,8 @@ pub fn decode_pk<P: MlKemParams>(pk: &[u8]) -> Result<([u8; 32], PolyVec), Error
     }
     let mut t_hat = PolyVec::zero(P::K);
     let mut off = 0usize;
-    for i in 0..P::K {
-        t_hat.vec[i] = unpack_bits(&pk[off..off + 384], N, 12).map(|x| x as i32);
+    for t_i in t_hat.vec.iter_mut() {
+        *t_i = unpack_bits(&pk[off..off + 384], N, 12).map(|x| x as i32);
         off += 384;
     }
     let mut rho = [0u8; 32];
@@ -186,12 +184,12 @@ pub fn kpke_encrypt<P: MlKemParams>(
     r_seed: &[u8; 32],
 ) -> Vec<u8> {
     let mut rv = PolyVec::zero(P::K);
-    for i in 0..P::K {
-        cbd(&mut rv.vec[i], r_seed, i as u8, P::ETA1);
+    for (i, r_i) in rv.vec.iter_mut().enumerate() {
+        cbd(r_i, r_seed, i as u8, P::ETA1);
     }
     let mut e1 = PolyVec::zero(P::K);
-    for i in 0..P::K {
-        cbd(&mut e1.vec[i], r_seed, (P::K + i) as u8, P::ETA2);
+    for (i, e1_i) in e1.vec.iter_mut().enumerate() {
+        cbd(e1_i, r_seed, (P::K + i) as u8, P::ETA2);
     }
     let mut e2 = [0i32; N];
     cbd(&mut e2, r_seed, (2 * P::K) as u8, P::ETA2);
@@ -199,12 +197,12 @@ pub fn kpke_encrypt<P: MlKemParams>(
     // û = Aᵀ · r + e1
     let r_hat: Vec<Poly> = (0..P::K).map(|j| ntt_p(&rv.vec[j])).collect();
     let mut u_hat = PolyVec::zero(P::K);
-    for i in 0..P::K {
+    for (i, u_i) in u_hat.vec.iter_mut().enumerate() {
         for (j, r_hat_j) in r_hat.iter().enumerate() {
             // (Âᵀ)[i][j] = Â[j][i] = SampleNTT(XOF(ρ, i, j)); NTT domain already.
             let a_hat = sample_ntt(rho, i as u8, j as u8);
             let prod = basemul_polys(&a_hat, r_hat_j);
-            u_hat.vec[i] = poly_add(&u_hat.vec[i], &prod);
+            *u_i = poly_add(u_i, &prod);
         }
     }
 

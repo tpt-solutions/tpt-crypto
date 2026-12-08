@@ -29,8 +29,8 @@ fn check_reduce_range(lo: i64, hi: i64) -> u64 {
     while start <= hi {
         let mut p = Poly::ZERO;
         let count = (hi - start + 1).min(N as i64);
-        for i in 0..count as usize {
-            p.coeffs[i] = (start + i as i64) as i32;
+        for (i, c) in p.coeffs.iter_mut().take(count as usize).enumerate() {
+            *c = (start + i as i64) as i32;
         }
         let input = p;
         p.reduce();
@@ -87,8 +87,8 @@ fn check_power2round() -> u64 {
     while start < Q64 {
         let mut p = Poly::ZERO;
         let count = (Q64 - start).min(N as i64);
-        for i in 0..count as usize {
-            p.coeffs[i] = (start + i as i64) as i32;
+        for (i, c) in p.coeffs.iter_mut().take(count as usize).enumerate() {
+            *c = (start + i as i64) as i32;
         }
         let mut t1 = Poly::ZERO;
         let mut t0 = Poly::ZERO;

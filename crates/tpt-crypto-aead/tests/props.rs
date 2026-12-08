@@ -5,7 +5,7 @@
 //! 2. Any single-bit flip in ciphertext causes `decrypt` to return `Err`.
 
 use rand::rngs::SmallRng;
-use rand::{Rng, SeedableRng};
+use rand::{RngExt, SeedableRng};
 use tpt_crypto_aead::Aead;
 use tpt_crypto_aead::Nonce;
 use tpt_crypto_aead::{

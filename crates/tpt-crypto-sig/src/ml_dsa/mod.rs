@@ -361,8 +361,8 @@ fn polyw1_len(gamma2: i32) -> usize {
 fn pack_hint<P: MlDsaParams>(h: &[Poly], out: &mut [u8]) {
     let mut offset = 0usize;
     for i in 0..P::K {
-        for j in 0..N {
-            if h[i].coeffs[j] != 0 {
+        for (j, &coeff) in h[i].coeffs.iter().enumerate() {
+            if coeff != 0 {
                 out[offset] = j as u8;
                 offset += 1;
             }

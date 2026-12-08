@@ -692,10 +692,10 @@ mod tests {
         // Schoolbook negacyclic product mod (X^256 + 1). Accumulate in i64 to
         // avoid overflow (coefficients can reach ~N·q²).
         let mut expected = [0i64; N];
-        for i in 0..N {
-            let ai = a.coeffs[i] as i64;
-            for j in 0..N {
-                let bj = b.coeffs[j] as i64;
+        for (i, &a_i) in a.coeffs.iter().enumerate() {
+            let ai = a_i as i64;
+            for (j, &b_j) in b.coeffs.iter().enumerate() {
+                let bj = b_j as i64;
                 let k = i + j;
                 if k < N {
                     expected[k] += ai * bj;
@@ -862,8 +862,8 @@ mod tests {
 
     fn ntt_round_trip_debug() {
         let mut a = Poly::ZERO;
-        for i in 0..N {
-            a.coeffs[i] = ((i * 11 + 5) % Q as usize) as i32 - Q / 2;
+        for (i, c) in a.coeffs.iter_mut().enumerate() {
+            *c = ((i * 11 + 5) % Q as usize) as i32 - Q / 2;
         }
         a.canonicalize();
         let orig = a;
