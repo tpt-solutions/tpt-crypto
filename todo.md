@@ -857,17 +857,14 @@ variant (feature-gated re-exports instead of steps 3–6).
       `elliptic-curve`) + a `rustls` `CryptoProvider` example
       — `digest` (-hash), `aead` (-aead) and `signature` (-sig: Ed25519,
       ECDSA, ML-DSA, BLS; facade pass-through feature) are done.
-      **rustls `CryptoProvider` done (2026-10-03):**
-      `examples/src/rustls_provider.rs` implements a complete TLS 1.3
-      provider from substrate primitives only — AES-128-GCM and
-      ChaCha20-Poly1305 record AEADs, HMAC-SHA-256 + the rustls
-      `HkdfUsingHmac` key schedule, a SHA-256 `hash::Hash` provider,
-      constant-time X25519 key exchange, and Ed25519 handshake signatures
-      with a hand-built self-signed DER certificate. Two in-memory
-      handshakes (one per suite) with bidirectional application data are
-      covered by tests (`cargo test -p tpt-crypto-examples`); `rustls` is
-      built with `default-features = false` (no ring / aws-lc-rs) and
-      `cargo deny` stays clean.
+      **rustls `CryptoProvider`: retired (2026-12-20).** The demo in
+      `examples/src/rustls_provider.rs` (2026-10-03) accepted any server
+      certificate and signed with a fixed seed, so it was removed rather
+      than kept as a template. The provider now lives in the
+      `tpt-crypto-rustls` repository, which verifies chains with webpki,
+      loads caller-supplied PKCS#8 keys, and is tested against an
+      independent peer. `rustls` and `getrandom` are no longer dependencies
+      of `tpt-crypto-examples`.
       Remaining: `elliptic-curve` ecosystem trait compat. Assessment: a
       faithful `CurveArithmetic`/`PrimeField` adapter surface for
       P-256/P-384 means wrapper types implementing dozens of `ff`-style
