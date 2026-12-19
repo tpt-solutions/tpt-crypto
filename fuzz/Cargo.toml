@@ -9,6 +9,8 @@ description = "Fuzzing harness for tpt-crypto attacker-controlled decoders"
 publish = false
 
 [dependencies]
+tpt-crypto-core = { path = "../crates/tpt-crypto-core", default-features = false }
+tpt-crypto-hash = { path = "../crates/tpt-crypto-hash", default-features = false, features = ["alloc"] }
 tpt-crypto-aead = { path = "../crates/tpt-crypto-aead", default-features = false, features = ["std"] }
 tpt-crypto-kem = { path = "../crates/tpt-crypto-kem", default-features = false, features = ["std"] }
 tpt-crypto-sig = { path = "../crates/tpt-crypto-sig", default-features = false, features = ["std"] }
@@ -66,3 +68,63 @@ doc = false
 
 [package.metadata]
 cargo-fuzz = true
+
+[[bin]]
+name = "xwing_decapsulate"
+path = "fuzz_targets/xwing_decapsulate.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "xwing_encapsulate_pk"
+path = "fuzz_targets/xwing_encapsulate_pk.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "hybrid_verify"
+path = "fuzz_targets/hybrid_verify.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "key_der_parse"
+path = "fuzz_targets/key_der_parse.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "argon2id_params"
+path = "fuzz_targets/argon2id_params.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "frodokem640_decaps"
+path = "fuzz_targets/frodokem640_decaps.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "mceliece348864_decaps"
+path = "fuzz_targets/mceliece348864_decaps.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "frodokem976_decaps"
+path = "fuzz_targets/frodokem976_decaps.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "frodokem1344_decaps"
+path = "fuzz_targets/frodokem1344_decaps.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "mceliece6688128_decaps"
+path = "fuzz_targets/mceliece6688128_decaps.rs"
+test = false
+doc = false

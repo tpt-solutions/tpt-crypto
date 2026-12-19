@@ -20,7 +20,7 @@ tpt-crypto-hash = { workspace = true }
 tpt-crypto-field = { workspace = true }
 tpt-crypto-curve = { workspace = true }
 # MIT OR Apache-2.0 — ecosystem trait bridge (`signature::Signer`/`Verifier`)
-signature = { version = "2", optional = true, default-features = false }
+signature = { version = "3", optional = true, default-features = false }
 
 [features]
 default = ["std"]
@@ -33,6 +33,11 @@ alloc = [
 ]
 signature = ["dep:signature", "alloc"]
 slh-dsa = ["alloc"]
+# Policy profiles (see README "Policy profiles"). They tighten the minimum RSA
+# modulus accepted by `rsa::PublicKey::from_components`. Note: `profile-cnsa2`
+# implies `profile-modern`, and --all-features enables both, so the strictest applies.
+profile-modern = ["alloc"]
+profile-cnsa2 = ["profile-modern"]
 rand_core = ["tpt-crypto-core/rand_core"]
 
 [dev-dependencies]
@@ -41,7 +46,7 @@ tpt-crypto-hash = { path = "../tpt-crypto-hash", default-features = false, featu
 hex = "0.4"
 # MIT OR Apache-2.0 — lets `src/signature_impls.rs` compile under `cfg(test)`
 # without enabling the `signature` feature
-signature = { version = "2", default-features = false }
+signature = { version = "3", default-features = false }
 
 [[test]]
 name = "ml_dsa_kat"
@@ -58,11 +63,6 @@ required-features = ["slh-dsa"]
 [[test]]
 name = "signature_compat"
 required-features = ["signature"]
-
-[[bench]]
-name = "sig_bench"
-harness = false
-required-features = ["std"]
 
 [lib]
 path = "src/lib.rs"

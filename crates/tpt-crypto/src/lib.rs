@@ -10,7 +10,7 @@
 //! |---------|-----------|
 //! | `classical` | `hash`, `aead`, `field`, `curve`, `sig`, `ml_dsa` |
 //! | `pq` | `kem`, `ml_kem` (with `alloc`), `sig`, `ml_dsa` |
-//! | `bls` | `bls` (BLS12-381 signatures, stub until `-curve` lands it) |
+//! | `bls` | `bls` (BLS12-381 signatures, aggregation, proof-of-possession) |
 //! | `zk` | `bulletproofs` |
 //! | `mpc` | `mpc` |
 //! | `full` | all of the above |
@@ -26,6 +26,9 @@
 #![forbid(unsafe_code)]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![warn(missing_docs)]
+
+#[cfg(feature = "os-rng")]
+extern crate alloc;
 
 #[cfg(feature = "classical")]
 #[doc = "Hash functions: BLAKE2b, BLAKE3, SHA-2, SHA-3, K12, HKDF, HMAC."]
@@ -83,8 +86,13 @@ pub mod ml_dsa {
     pub use tpt_crypto_sig::ml_dsa::*;
 }
 
+#[cfg(feature = "cnsa2")]
+#[doc = "CNSA 2.0 approved-only recipes: AES-256-GCM, SHA-384/512, ML-KEM-1024, ML-DSA-87."]
+#[cfg_attr(docsrs, doc(cfg(feature = "cnsa2")))]
+pub mod cnsa2;
+
 #[cfg(feature = "bls")]
-#[doc = "BLS12-381 signatures (stub until `-curve` lands pairing support)."]
+#[doc = "BLS12-381 signatures (minimal-pubkey-size; POP ciphersuite by default)."]
 #[cfg_attr(docsrs, doc(cfg(feature = "bls")))]
 pub mod bls;
 
@@ -107,3 +115,13 @@ pub mod ct;
 
 #[doc = "Common imports for constant-time, `no_std` workflows."]
 pub mod prelude;
+
+#[cfg(all(feature = "classical", feature = "os-rng"))]
+#[doc = "One-call recipes with misuse-resistant defaults: `seal` / `open` (XChaCha20-Poly1305, random nonce)."]
+#[cfg_attr(docsrs, doc(cfg(all(feature = "classical", feature = "os-rng"))))]
+pub mod easy;
+
+/// Power-on known-answer self-test () over the classical primitives.
+#[cfg(feature = "classical")]
+#[cfg_attr(docsrs, doc(cfg(feature = "classical")))]
+pub mod selftest;

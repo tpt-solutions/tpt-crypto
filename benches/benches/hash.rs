@@ -65,5 +65,30 @@ fn hash(c: &mut Criterion) {
     g.finish();
 }
 
-criterion_group!(benches, hash);
+/// Argon2id (RFC 9106) at a low-memory profile (4 MiB, t=1, p=1), so the bench
+/// finishes quickly. Not a recommended production cost; it tracks the per-derivation
+/// cost of the implementation.
+fn argon2(c: &mut Criterion) {
+    use tpt_crypto_hash::argon2::{argon2id, Params};
+
+    let mut g = c.benchmark_group("argon2id");
+    g.throughput(Throughput::Elements(1));
+    let params = Params {
+        m_kib: 4096,
+        t: 1,
+        p: 1,
+    };
+    let password = b"correct horse battery staple";
+    let salt = [0x17u8; 16];
+    let mut tag = [0u8; 32];
+    g.bench_function("argon2id/m4096-t1-p1", |b| {
+        b.iter(|| {
+            argon2id(password, &salt, &[], &[], params, &mut tag).unwrap();
+            core::hint::black_box(tag)
+        })
+    });
+    g.finish();
+}
+
+criterion_group!(benches, hash, argon2);
 criterion_main!(benches);

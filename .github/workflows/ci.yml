@@ -8,6 +8,9 @@ on:
     branches: [master]
   pull_request:
     branches: [master]
+  schedule:
+    - cron: "0 3 * * 0"
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always
@@ -18,7 +21,7 @@ jobs:
     name: fmt
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
@@ -28,7 +31,7 @@ jobs:
     name: clippy
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
@@ -38,11 +41,14 @@ jobs:
     name: test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: taiki-e/install-action@nextest
       - run: cargo nextest run --workspace --all-features
       - run: cargo test --workspace --all-features --doc
+      # --all-features enables profile-cnsa2, which compiles out the 2048-bit RSA KATs.
+      # Run the sig crate under profile-modern so they still execute in CI.
+      - run: cargo nextest run -p tpt-crypto-sig --features alloc,profile-modern
 
   no_std:
     name: no_std (${{ matrix.target }})
@@ -54,7 +60,7 @@ jobs:
           - thumbv7em-none-eabihf
           - wasm32-unknown-unknown
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
@@ -69,7 +75,7 @@ jobs:
           - "" # baseline (portable, pure-Rust paths)
           - "aes,sha,avx2,sse4.1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - name: Build+test -aead / -hash with/without SIMD target-features
         run: |
@@ -86,16 +92,18 @@ jobs:
     name: cargo-deny
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: EmbarkStudios/cargo-deny-action@v1
-        with:
-          command: check
+      - uses: actions/checkout@v7
+      # Install cargo-deny directly rather than via cargo-deny-action@v1, whose
+      # bundled binary predates CVSS 4.0 advisories and fails to load the
+      # RustSec database ("unsupported CVSS version: 4.0").
+      - uses: taiki-e/install-action@cargo-deny
+      - run: cargo deny --all-features check
 
   miri:
     name: miri (tpt-crypto-ct)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@nightly
         with:
           components: miri
@@ -105,7 +113,7 @@ jobs:
     name: leakage (dudect Welch t-test)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo xtask leakage
 
@@ -113,7 +121,7 @@ jobs:
     name: feature-powerset (facade)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: taiki-e/install-action@cargo-hack
       - run: cargo hack test --feature-powerset -p tpt-crypto
@@ -122,7 +130,7 @@ jobs:
     name: spec-verify
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo xtask verify
 
@@ -130,7 +138,7 @@ jobs:
     name: bench-smoke
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo bench --no-run
 
@@ -138,7 +146,7 @@ jobs:
     name: fuzz-smoke
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@nightly
       - run: cargo install cargo-fuzz --locked
       - run: cd fuzz && cargo +nightly fuzz build
@@ -148,19 +156,115 @@ jobs:
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/')
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: obi1kenobi/cargo-semver-checks-action@v2
   sbom:
     name: sbom
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - name: Generate SBOM
         run: cargo run -p xtask -- sbom
       - name: Upload SBOM artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sbom.json
           path: target/sbom.json
+
+  msrv:
+    # Pinned to the workspace rust-version (edition 2021, rust-version 1.84).
+    name: msrv (1.84)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.84.0
+      - run: cargo check --workspace --all-features --lib --bins
+
+  ct-asm:
+    # Binary-level constant-time scan of the strict probe targets (todo V3).
+    name: ct-asm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo xtask ct-asm
+
+  audit:
+    name: cargo-audit
+    runs-on: ubuntu-latest
+    # rustsec/audit-check posts its result as a check run, which needs
+    # `checks: write`; the default GITHUB_TOKEN lacks it.
+    permissions:
+      contents: read
+      issues: write
+      checks: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  nightly-fuzz:
+    # Long fuzz runs of every target, only on the nightly schedule or a manual dispatch.
+    name: nightly fuzz (${{ matrix.target }})
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - aes_gcm_decrypt
+          - argon2id_params
+          - chacha20poly1305_decrypt
+          - ecdsa_der_parse
+          - ecdsa_public_key_parse
+          - frodokem640_decaps
+          - frodokem976_decaps
+          - frodokem1344_decaps
+          - key_der_parse
+          - mceliece348864_decaps
+          - mceliece6688128_decaps
+          - ml_kem_decaps
+          - point_decompress
+          - range_proof_parse
+          - signature_verify
+          - hybrid_verify
+          - xwing_decapsulate
+          - xwing_encapsulate_pk
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@nightly
+      - run: cargo install cargo-fuzz --locked
+      - run: cd fuzz && cargo +nightly fuzz run ${{ matrix.target }} -- -max_total_time=900
+
+  nightly-leakage:
+    # Longer dudect run than the per-push job.
+    name: nightly leakage (long)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo xtask leakage
+
+  coverage:
+    # Line and region coverage with cargo-llvm-cov, uploaded as an artifact.
+    # Instrumented suite is slow (>35 min), so it runs only on the nightly schedule
+    # or a manual dispatch, and is bounded so a runaway run fails on its own.
+    name: coverage
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - run: cargo llvm-cov --workspace --all-features --lcov --output-path lcov.info
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lcov.info
+          path: lcov.info

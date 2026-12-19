@@ -46,6 +46,7 @@ SIMD follow-up lands.
 | `sha3-256/1kb`          | ≥ 2 GB/s                                  | 2.10 µs (~0.45 GiB/s) | below target (portable) |
 | `k12/1kb`               | ≥ 2 GB/s                                  | 1.83 µs (~0.52 GiB/s) | below target (portable) |
 | `shake128/1kb`          | —                                         | 1.86 µs (~0.51 GiB/s) | recorded |
+| `argon2id/m4096-t1-p1`  | —                                         | 4.06 ms (~246 /s) | recorded (quick run; 4 MiB, t=1, p=1 — not a production cost) |
 
 ---
 
@@ -92,6 +93,11 @@ SIMD follow-up lands.
 | `ml-kem-768/keygen`    | ≥ 2 kops/s | 125 µs (~8.0 kops/s) | meets target |
 | `ml-kem-768/encaps`    | ≥ 1.5 kops/s                        | 97 µs (~10.3 kops/s) | meets target |
 | `ml-kem-1024/keygen`   | —                                   | 145 µs (~6.9 kops/s) | recorded |
+| `hybrid/xwing/keygen`  | —                                   | 250 µs (~4.0 kops/s) | recorded (quick run) |
+| `hybrid/xwing/encaps`  | —                                   | 440 µs (~2.3 kops/s) | recorded (quick run) |
+| `hybrid/xwing/decaps`  | —                                   | 556 µs (~1.8 kops/s) | recorded (quick run) |
+| `hybrid/hpke-base-chacha20poly1305/setup+seal-1kb` | — | 338 µs (~3.0 kops/s) | recorded (quick run) |
+| `hybrid/hpke-base-chacha20poly1305/setup-receiver` | — | 319 µs (~3.1 kops/s) | recorded (quick run) |
 
 
 ---
@@ -103,8 +109,12 @@ SIMD follow-up lands.
 | `ml-dsa-65/sign`       | ≥ 2 kops/s                          | pending |
 | `ml-dsa-65/verify`     | ≥ 1 kops/s                          | pending |
 | `ml-dsa-44/sign`       | ≥ 4 kops/s                          | pending |
+| `ml-dsa-44/verify`     | —                                   | 153 µs (~6.5 kops/s) — recorded |
+| `ml-dsa-87/sign`       | —                                   | 473 µs (~2.1 kops/s) — recorded |
+| `ml-dsa-87/verify`     | —                                   | 168 µs (~5.9 kops/s) — recorded |
 | `ed25519/sign`         | ≥ 10 kops/s                         | 239 µs (~4.2 kops/s) — below target (was 6.2 ms before caching curve `d` / base point) |
 | `ed25519/verify`       | ≥ 5 kops/s                          | 0.45 ms (~2.2 kops/s) — below target (was 9.1 ms; Tonelli–Shanks no longer searches for a non-residue per sqrt) |
+| `rsa2048/pkcs1v15-sha256/verify` | — | ~147 µs (~6.8 kops/s) — recorded from a quick 10-sample run, not a full measurement; re-run with default settings |
 | `ecdsa-p256/sign`      | ≥ 3 kops/s                          | 195 µs (~5.1 kops/s) — meets target |
 | `ecdsa-p384/sign`      | ≥ 1.5 kops/s                        | 0.66 ms (~1.5 kops/s) — close to target |
 | `bls12-381/sign`       | ≥ 1 kops/s (pairing-dominated)      | 1.78 ms (~560 ops/s) — below target (G2 hash-to-curve 1.1 ms + 4-bit-window constant-time G2 scalar mult ~1 ms) |
@@ -152,3 +162,18 @@ SIMD follow-up lands.
   are expressed as absolute cycle counts in `benches/embedded/BUDGET.md`.
 - `cargo xtask check` runs `bench-smoke` (compile-only); full benchmark runs
   are gated behind the `bench` CI job triggered on `main` weekly.
+
+## KEM (new, measured 2026-11-11, x86_64 Windows, release, short windows)
+
+Measured with `cargo bench -p tpt-crypto-benches --bench kem_frodo_mceliece -- --warm-up-time 1 --measurement-time 3`.
+No targets are set for these yet. The McEliece keygen figure is well above the C reference's
+range, and that gap is recorded here, not hidden.
+
+| Benchmark | Target | Status |
+| --- | --- | --- |
+| `frodokem-640-shake/keygen` | — | 1.92 ms (~520 ops/s) — recorded (portable, table-free) |
+| `frodokem-640-shake/encaps` | — | 3.46 ms (~290 ops/s) — recorded |
+| `frodokem-640-shake/decaps` | — | 3.27 ms (~306 ops/s) — recorded |
+| `mceliece-348864/keygen` | — | 0.40 s (~2.5 ops/s) — recorded; word-packed elimination (was 1.57 s); remaining cost in the constant-time bitonic sorts and field inversions |
+| `mceliece-348864/encaps` | — | 38 µs (~26 kops/s) — recorded |
+| `mceliece-348864/decaps` | — | 17.4 ms (~57 ops/s) — recorded; slow: bit-serial GF multiply in synd and bm |

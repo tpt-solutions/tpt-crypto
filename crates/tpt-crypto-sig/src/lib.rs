@@ -20,8 +20,16 @@ pub mod bytes;
 pub mod constant_time;
 pub mod ecdsa;
 pub mod ed25519;
+#[cfg(feature = "alloc")]
+pub mod encoding;
+#[cfg(feature = "alloc")]
+pub mod hybrid;
+#[cfg(feature = "alloc")]
+pub mod jwk;
 pub mod ml_dsa;
 pub mod poly;
+#[cfg(feature = "alloc")]
+pub mod rsa;
 pub mod test_rng;
 
 #[cfg(feature = "slh-dsa")]
