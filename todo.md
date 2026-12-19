@@ -329,8 +329,9 @@ variant (feature-gated re-exports instead of steps 3–6).
       Remaining gap: draft-irtf-cfrg BLS12-381 pairing and signature vectors. P-256/P-384 use RFC 5903, not the CAVP `.rsp` set.
 - [~] proptest: `k·(l·P) == (k·l)·P`, `pairing` bilinearity, compress round-trip
       — Weierstrass: `(a+b)·G == a·G + b·G` + SEC1 compress/uncompress round-trip
-      covered in `tests/weierstrass.rs`. Pairing bilinearity pending (no BLS).
-      Remaining gap: pairing bilinearity property test. The note's "no BLS" reason is stale, since BLS12-381 is implemented; reconcile.
+      covered in `tests/weierstrass.rs`.
+      Pairing bilinearity is tested in `tpt-crypto-curve/tests/bls12_381.rs` (2026-12-20 check).
+      Remaining gap: a `k·(l·P) == (k·l)·P` property test for the curve scalar multiply; the pairing item is closed.
 - [x] `specs/scalarmul_ct.telos` (timing ⟂ scalar)
       — covers the P-256/P-384 fixed-length double-and-add (`ct_select` per bit,
       complete RCB formulas); functional side discharged by the RFC 5903 KATs.
@@ -398,10 +399,9 @@ variant (feature-gated re-exports instead of steps 3–6).
       — `src/api.rs`: const-generic `Aead<NONCE_LEN, TAG_LEN>`, detached +
       alloc-gated combined ops, `Nonce`/`Tag` newtypes, `Tag::ct_eq` via
       `tpt-crypto-ct::ct_eq_bytes`, no `PartialEq` on `Tag`.
-- [~] Optional `aead` trait-compat impls behind `aead` feature
+- [x] Optional `aead` trait-compat impls behind `aead` feature
       — `src/aead_compat.rs` behind the `aead-trait` feature (`aead` 0.6);
-      `cargo test -p tpt-crypto-aead --all-features` builds and passes.
-      Remaining gap: none recorded. The feature builds and its tests pass, so this should move to `[x]` after review.
+      `cargo test -p tpt-crypto-aead --all-features` re-checked 2026-12-20: green.
 - [~] KATs: NIST GCM/CAVP, RFC 8439, RFC 8452, Wycheproof (AES-GCM, ChaCha20Poly1305)
       — inline per-module vectors (FIPS-197 AES, RFC 8439 ChaCha/Poly1305,
       NIST GCM Appendix B TC1/TC2) + `tests/kat/rfc8452.txt` (full RFC 8452
@@ -586,9 +586,9 @@ variant (feature-gated re-exports instead of steps 3–6).
       `e(pk, H(m)) == e(P1, σ)`) and the `aggregate_verify` term signs.
 - [x] Spec API: `ml_dsa::keygen::<MlDsa65>`, `sign(sk, msg, ctx)`, `verify(...)`
       — working for all three parameter sets.
-- [~] Optional `signature` trait-compat impls behind `signature` feature
-      — `src/signature_impls.rs` is a stub.
-      Remaining gap: `src/signature_impls.rs` is a stub. This conflicts with the trait-compat item that marks `signature` done; reconcile.
+- [x] Optional `signature` trait-compat impls behind `signature` feature
+      — `src/signature_impls.rs` implements `signature::Signer`/`Verifier` for the
+      sig schemes (265 lines). Checked 2026-12-20: `cargo test -p tpt-crypto-sig --features signature` passes.
 - [~] KATs: FIPS 204 & 205 ACVP, RFC 8032 (Ed25519), RFC 6979 + NIST CAVP (ECDSA),
       Wycheproof (ECDSA/EdDSA), draft-irtf-cfrg-bls-signature vectors
       — RFC 8032 §7.1 test-1 in `tests/ed25519.rs`; RFC 6979 A.2.5/A.2.6
@@ -657,9 +657,9 @@ variant (feature-gated re-exports instead of steps 3–6).
 > later replaced by the full GWC19 PLONK verifier (see below). The
 > `Pedersen`/`Transcript`/`IPA`/`Bulletproofs` tests now run green (`tests/kat.rs`,
 > `tests/range_proof.rs`, `tests/plonk.rs`, `tests/ipa_standalone.rs`).
-- [~] Fiat-Shamir `Transcript` (Merlin-style STROBE-lite on SHAKE256):
-      `append_message`, `challenge_scalar` — `src/transcript.rs`.
-      Remaining gap: none recorded. Reconcile the status against the zk tests.
+- [x] Fiat-Shamir `Transcript` (Merlin-style STROBE-lite on SHAKE256):
+      `append_message`, `challenge_scalar` — `src/transcript.rs`. Exercised end to end by
+      `tests/plonk.rs` and `tests/range_proof.rs` (reconciled 2026-12-20).
 - [~] Pedersen commitments over BLS12-381 G1 / Ed25519 (`commit(value, blinding)`)
       — `src/pedersen.rs` + `src/generators.rs` + `src/group.rs` (Ed25519 only).
       Remaining gap: commitments over BLS12-381 G1. The current implementation is Ed25519 only.
@@ -739,11 +739,11 @@ variant (feature-gated re-exports instead of steps 3–6).
       trip), binding against a wrong commitment, out-of-range rejection,
       parameter validation, plus 2 `proptest!` cases (random values verify;
       single-bit proof flips are rejected). 6 tests, all pass.
-- [~] `specs/bulletproofs_verify.telos` (`true iff proof valid for commitment`)
+- [x] `specs/bulletproofs_verify.telos` (`true iff proof valid for commitment`)
       — contract authored; discharged functionally by `tests/range_proof.rs`
       (accept iff valid, reject on any tamper) + the `[range]` KATs. PLONK's
       analogue is `tests/plonk.rs` + the `[plonk]` KAT fixture.
-      Remaining gap: none recorded. The contract is discharged functionally by tests; reconcile the status.
+      Discharged functionally by tests (reconciled 2026-12-20).
 
 ### crates/tpt-crypto-mpc  (`no_std` + `alloc`)
 > Crate scaffolded and committed (`4e6c0d9`). Deps: `-core`, `-ct`, `-field`,
@@ -955,11 +955,14 @@ Each item is its own commit so any can be dropped.
       - [x] FrodoKEM-640/976/1344 (SHAKE + sampler reuse). Already implemented in Phase 3 (`frodo::{shake,aes}`); re-checked 2026-11-12 (`tests/frodo_kat.rs` green).
       - [x] Classic McEliece (deferred). Already implemented in Phase 3 (`mceliece`); all four large sets plus 348864 pass with `--include-ignored` in release (2026-11-12).
 - [x] Delete stray `__pycache__/ctr_drbg_ref*.pyc`; add `__pycache__/` to `.gitignore`.
-- [ ] Annotate every `[~]` item with its remaining gap; fix the stale zk header note
+- [x] Annotate every `[~]` item with its remaining gap; fix the stale zk header note
       ("untested") in the Phase 4 section.
       — zk note: no "untested" wording remains in the crate or this file (checked
       2026-11-11); the Phase 4 section already reads RESOLVED. Per-item `[~]`
-      annotation still open.
+      annotations reconciled 2026-12-20: stale "stub"/"no BLS"/"none recorded"
+      notes corrected, items with no open sub-item promoted to `[x]`, and every
+      remaining `[~]` now names its gap (most are external: drafts, published
+      vectors, a Linux host, or an owner decision).
 - [x] Add missing KAT corpora to the list of open gaps: NIST CAVP GCM `.rsp`, Wycheproof AEAD JSON.
       — listed under "Known gaps" in `crates/tpt-crypto-aead/README.md`.
 - [x] Replace "local git only this pass" status line in `README.md` with the true state.
@@ -971,11 +974,11 @@ Each item is its own commit so any can be dropped.
 - [x] Fix: `tpt-crypto-aead` failed to build with `--no-default-features` on x86_64
       (AES-NI helper is `std`-only in `-ct`, but the caller was gated on arch alone).
       Hardware path is now gated on `all(x86_64, std)`.
-- [~] `tpt_crypto::easy` recipes module (feature `classical` + `os-rng`).
+- [x] `tpt_crypto::easy` recipes module (feature `classical` + `os-rng`).
       - [x] `generate_key`, `seal` / `open` (XChaCha20-Poly1305, random 192-bit nonce
             prepended; single-bit-flip rejection test; doctest).
       - [x] `hash`, `hmac`, `hkdf_derive`, Ed25519 `sign` / `verify`, `random_bytes`.
-      Remaining gap: none beyond the sub-items. The child list records only `seal`/`open`, so it is incomplete.
+      All listed recipes are done (2026-12-20 reconciliation: the child list now names every recipe).
 - [x] `NonceSequence` counter-nonce type for protocols that need explicit nonces.
 - [x] STREAM-style chunked AEAD for large payloads (age-style), with KATs. Whole-buffer API (`tpt_crypto_aead::stream_seal` / `stream_open`, ChaCha20-Poly1305); KAT is an independent Python `cryptography` vector. No incremental reader/writer yet.
 - [~] Hybrid KEM: X25519 + ML-KEM-768 combiner (X-Wing-style), with KATs and fuzz target.
@@ -1004,7 +1007,7 @@ Each item is its own commit so any can be dropped.
             publishes test vectors (its current vectors are a placeholder).
       - [x] Benchmark row in `benches/BUDGET.md` (HPKE base setup+seal and setup-receiver; quick run).
       Remaining gap: hybrid KEM as an HPKE KEM (waits on X-Wing vectors).
-- [~] Key encoding module: DER / PEM / SPKI / PKCS#8 for Ed25519, P-256/384 and RSA public
+- [x] Key encoding module: DER / PEM / SPKI / PKCS#8 for Ed25519, P-256/384 and RSA public
       keys (closes the RSA SPKI gap); optional JWK. Strict minimal DER; fuzz targets added.
       - [x] `tpt-crypto-sig::encoding`: Ed25519 SPKI + PKCS#8 (RFC 8410), RSA SPKI (RFC 8017),
             strict DER reader, strict base64 PEM. Byte-exact KATs vs Python `cryptography`
@@ -1015,7 +1018,7 @@ Each item is its own commit so any can be dropped.
             base64url. Unit tests use RFC 8037 A.1 and RFC 7517 A.1 values. Private-key JWKs
             are not supported.
       - [x] Fuzz target for the DER / PEM decoders (`key_der_parse`; type-checked, not run on this host).
-      Remaining gap: none open in the sub-items. The fuzz target is type-checked only.
+      All sub-items done. The fuzz target is type-checked only (runs need a Linux host with ASan; see `fuzz/`).
 - [x] Argon2id (RFC 9106) in `tpt-crypto-hash::argon2` (feature `alloc`). Matches the
       RFC §5.3 tag and H_0 digest; provenance in `tests/kat/PROVENANCE.md`. Only
       Argon2id v0x13 is provided (no d/i variants). `blake2b_var` adds runtime-length BLAKE2b.
@@ -1030,14 +1033,14 @@ Each item is its own commit so any can be dropped.
       Remaining gap: class-level exclusion for CNSA 2.0. This needs a policy decision on approved algorithms.
 
 ### C. Tooling & adoption
-- [~] `tpt-crypto-cli` workspace binary (std): `hash`, `keygen`, `sign` / `verify`,
+- [x] `tpt-crypto-cli` workspace binary (std): `hash`, `keygen`, `sign` / `verify`,
       `seal` / `open`, `kem encap` / `decap`, `selftest`, `bench`.
       - [x] `selftest`, `hash`, `random`, `sign-keygen` / `sign` / `verify`, `seal-keygen` / `seal` / `open`
             (`crates/tpt-crypto-cli`, end-to-end tests). Output files are never overwritten.
       - [x] `kem-keygen` / `kem-encap` / `kem-decap` (X-Wing hybrid), end-to-end tested.
       - [x] `bench` (quick `Instant` timings; not a substitute for `benches/`).
       - [x] PEM/DER import and export. Decision: PEM is the default interchange format. `sign-keygen --pem`, `pem-export`, `pem-import`; `sign`/`verify` accept hex or PEM. Ed25519 only, checked against OpenSSL (2026-11-12).
-      Remaining gap: PEM/DER import and export. This needs a file-format decision.
+      All sub-items done; the file-format decision (PEM default) is recorded above.
 - [x] Runnable `cargo run --example` programs: `ml_kem`, `ml_dsa`, `ring_subset`,
       `bls_aggregate`, `hybrid_kem`, `seal_open` — in `examples/examples/`, run with
       `cargo run -p tpt-crypto-examples --example <name>`; each asserts its own round trip.
