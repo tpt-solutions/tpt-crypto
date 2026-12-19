@@ -7,9 +7,10 @@
 //! * Scalar arithmetic (`k⁻¹`, `e + r·d`) runs through the constant-time
 //!   `tpt-crypto-field` scalar field; `[k]G` is the constant-time
 //!   double-and-add from `tpt-crypto-curve`.
-//! * Signatures are normalised to low-`S` (`S ≤ (n−1)/2`), and verification
-//!   rejects a high-`S` signature as non-canonical (matches the common
-//!   Bitcoin / BearSSL policy and Wycheproof's `SignatureMalleability` group).
+//! * Signatures are produced in low-`S` form (`S ≤ (n−1)/2`). Verification
+//!   accepts either `S` or `n − S`, as SEC1 / RFC 6979 and TLS / X.509 callers
+//!   expect (OpenSSL emits high-`S` about half the time). Out-of-range values
+//!   (`r` or `s` outside `[1, n−1]`) are still rejected at parse time.
 //! * Both fixed (`r ‖ s`, big-endian) and ASN.1 DER encodings are supported.
 //!
 //! The caller supplies the message digest already computed; `sign_prehash` and
@@ -465,7 +466,9 @@ impl<C: EcdsaCurve> VerifyingKey<C> {
         out
     }
 
-    /// Verify `sig` over the message digest. Rejects high-`S` (non-canonical).
+    /// Verify `sig` over the message digest. Accepts both `s` and `n − s`
+    /// (high-`S` signatures are valid ECDSA). `r` and `s` are range-checked
+    /// to `[1, n−1]` when the signature is parsed.
     pub fn verify_prehash(&self, digest: &[u8], sig: &Signature<C>) -> Result<()> {
         self.verify_prehash_inner(digest, sig, false)
     }

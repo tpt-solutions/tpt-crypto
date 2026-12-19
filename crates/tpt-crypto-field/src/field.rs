@@ -549,7 +549,11 @@ impl<P: FieldParams> FieldElement<P> {
         }
         let (sub, borrow) = consts::sub_limbs(&int, &P::MODULUS);
         // borrow == 1 means int < p (canonical).
-        let valid = Choice::from_bool(borrow == 1);
+        // The bytes above the `P::LIMBS` window are never read, so they must be
+        // zero; otherwise a value ≥ 2^(8·LIMBS) would be silently truncated.
+        let high = slice[..base].iter().fold(0u8, |acc, &b| acc | b);
+        let high_zero = Choice::from_bool(high == 0);
+        let valid = Choice::from_bool(borrow == 1).and(high_zero);
         let mut reduced = [0u64; MAX_LIMBS];
         let mut i = 0;
         while i < MAX_LIMBS {
