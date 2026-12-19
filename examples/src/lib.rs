@@ -148,7 +148,6 @@ pub fn ring_subset_snippet() {}
 /// ```
 pub fn bls_aggregate_snippet() {}
 
-pub mod rustls_provider;
 
 #[cfg(test)]
 mod tests {
