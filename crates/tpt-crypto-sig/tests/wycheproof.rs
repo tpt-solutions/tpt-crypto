@@ -164,11 +164,7 @@ fn ecdsa_cases(records: &[&Record], width: usize) -> Vec<Option<EcdsaCase>> {
 
 /// True iff `case` is the high-`s` complement of a valid corpus signature:
 /// same key, message and `r`, and `s_valid + s_case = n`.
-fn is_complement_of_valid(
-    case: &EcdsaCase,
-    all: &[Option<EcdsaCase>],
-    n: &[u8],
-) -> bool {
+fn is_complement_of_valid(case: &EcdsaCase, all: &[Option<EcdsaCase>], n: &[u8]) -> bool {
     all.iter().flatten().any(|v| {
         v.valid
             && v.pk == case.pk

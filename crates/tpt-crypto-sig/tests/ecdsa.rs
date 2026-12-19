@@ -152,8 +152,12 @@ fn high_s_form_verifies() {
         let r = &fixed[..32];
         let high = n_minus(&P256_N, &fixed[32..]);
         let high_sig = Signature::<P256>::from_fixed(&[r, &high[..]].concat()).unwrap();
-        assert!(high_sig.to_fixed()[32..] > fixed[32..], "constructed s is high");
-        vk.verify_prehash_allow_high_s(&d, &high_sig).expect("high-s verifies");
+        assert!(
+            high_sig.to_fixed()[32..] > fixed[32..],
+            "constructed s is high"
+        );
+        vk.verify_prehash_allow_high_s(&d, &high_sig)
+            .expect("high-s verifies");
     }
 }
 
