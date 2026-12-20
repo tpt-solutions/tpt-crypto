@@ -20,9 +20,13 @@ pub trait SampleField: Field {
 
 impl<P: FieldParams> SampleField for FieldElement<P> {
     fn random<R: CryptoRng>(rng: &mut R) -> Self {
+        // `from_bytes` reads only the low `P::LIMBS` limbs and requires every byte
+        // above that window to be zero. Fill just the window, so each attempt is
+        // accepted with probability p / 2^(64·LIMBS) instead of 2^-128 (which hung).
+        let base = (MAX_LIMBS - P::LIMBS) * 8;
         let mut buf = [0u8; MAX_LIMBS * 8];
         loop {
-            rng.fill_bytes(&mut buf);
+            rng.fill_bytes(&mut buf[base..]);
             let opt = FieldElement::<P>::from_bytes(&buf);
             if opt.is_some().into_bool() {
                 return opt.unwrap();
