@@ -1248,7 +1248,7 @@ Windows support). Honest labels: "exhaustively verified over a bounded domain" a
       tests against a `u128` reference (`adc`, `sbb`, `widening_mul`, `select`). Rerun:
       `ct.rs` 38 caught, 0 missed (62 mutants). `limb.rs`: 2 missed, both equivalent: `|` vs `^`
       on the two carry/borrow bits in `adc` and `sbb`, which cannot both be 1.
-- [ ] Triage survivors into new tests (done per survivor so far; `-hash::argon2`, `-hash::k12`, `-field` `ct.rs` and `limb.rs` done; `big.rs`, `extension.rs`, `field.rs` open, 682 mutants, roughly 23 hours at the ~2 min baseline, so run on a Linux host or by test-name filter).
+- [ ] Triage survivors into new tests (done per survivor so far; `-hash::argon2`, `-hash::k12`, `-field` `ct.rs` and `limb.rs` done; `big.rs` done 2026-12-21: full run 213 mutants, 136 caught, 32 timeouts, 30 missed. New tests killed every targeted survivor except 5 that are equivalent: `shr_bits` `|`→`^`, `mul` `||`→`&&`, two `mul` carry-loop `k += 1` mutants (the carry loop runs once), and `reduce` `mbits - 1`→`mbits / 1` (the final correction still gives the right result; argued, not tested). `extension.rs` and `field.rs` open, roughly 470 mutants, so run on a Linux host or by test-name filter).
       — 2026-11-12 attempt, not usable: `--cargo-arg=--lib` runs only the lib unit tests, which do not reach
       `mont_mul` (its tests are in `tests/`), so every mutant reports MISSED in 0s. Do not use `--lib` for files
       whose tests live in `tests/` (`mont_mul`, `field.rs`). It is valid for files covered by lib tests (`ct.rs`, `limb.rs`).
