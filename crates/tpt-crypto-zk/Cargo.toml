@@ -17,7 +17,7 @@ categories = ["cryptography", "no-std"]
 tpt-crypto-core = { workspace = true, default-features = false, features = ["alloc"] }
 tpt-crypto-ct = { workspace = true, default-features = false }
 tpt-crypto-field = { workspace = true, default-features = false, features = ["alloc"] }
-tpt-crypto-curve = { workspace = true, default-features = false }
+tpt-crypto-curve = { workspace = true, default-features = false, features = ["alloc"] }
 tpt-crypto-hash = { workspace = true, default-features = false, features = ["alloc"] }
 
 [dev-dependencies]

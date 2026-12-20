@@ -6,6 +6,8 @@
 //!   on SHAKE256, with `append_message` / `challenge_scalar`.
 //! * [`PedersenGens`] / [`Ristretto`] — Pedersen commitments over the
 //!   prime-order subgroup of Ed25519 (`commit(value, blind) = value·G + blind·H`).
+//! * [`BlsPedersenGens`] — the same construction over BLS12-381 G1, with
+//!   generators from RFC 9380 hash-to-curve.
 //! * [`InnerProductProof`] — the inner-product argument, the core building block.
 //! * [`prove_range`] / [`verify_range`] — Bulletproofs range proofs (single and
 //!   aggregated, ranges up to `2^64`).
@@ -31,6 +33,7 @@ mod error;
 mod generators;
 mod group;
 mod pedersen;
+mod pedersen_bls;
 mod transcript;
 
 pub mod bulletproofs;
@@ -46,4 +49,5 @@ pub use crate::generators::BulletproofGens;
 pub use crate::group::Ristretto;
 pub use crate::ipa::InnerProductProof;
 pub use crate::pedersen::PedersenGens;
+pub use crate::pedersen_bls::{scalar_from_u64, BlsPedersenGens};
 pub use crate::transcript::Transcript;
