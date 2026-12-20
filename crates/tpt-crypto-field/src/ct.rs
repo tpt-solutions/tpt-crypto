@@ -254,11 +254,61 @@ mod tests {
     }
 
     #[test]
+    fn choice_from_u8_maps_every_byte() {
+        // v ^ -v has bit 7 clear only for v in {0, 0x80}, so 0x80 is the case that
+        // separates a correct `|` from a wrong `^`.
+        for v in 0..=u8::MAX {
+            assert_eq!(Choice::from_u8(v).into_bool(), v != 0, "from_u8({v})");
+        }
+    }
+
+    #[test]
+    fn choice_or_and_eq_truth_tables() {
+        for a in [Choice::FALSE, Choice::TRUE] {
+            for b in [Choice::FALSE, Choice::TRUE] {
+                let or = a.into_bool() || b.into_bool();
+                let and = a.into_bool() && b.into_bool();
+                assert_eq!(a.or(b).into_bool(), or);
+                assert_eq!(a.and(b).into_bool(), and);
+                assert_eq!(a == b, a.into_bool() == b.into_bool());
+            }
+        }
+        assert_ne!(Choice::TRUE, Choice::FALSE);
+    }
+
+    #[test]
+    fn ct_select_u8_both_arms_over_edge_values() {
+        let edges = [0u8, 1, 0x7F, 0x80, 0xAA, 0x55, 0xFE, 0xFF];
+        for &a in &edges {
+            for &b in &edges {
+                assert_eq!(ct_select_u8(a, b, Choice::FALSE), a);
+                assert_eq!(ct_select_u8(a, b, Choice::TRUE), b);
+            }
+        }
+    }
+
+    #[test]
     fn ct_select_u64_works() {
         for c in [0u8, 1] {
             let ch = Choice::from_u8(c);
             assert_eq!(ct_select_u64(10, 20, ch), if c == 1 { 20 } else { 10 });
             assert_eq!(ct_select_u8(10, 20, ch), if c == 1 { 20 } else { 10 });
+        }
+    }
+
+    #[test]
+    fn ct_select_u64_arbitrary_pairs() {
+        // 10 and 20 satisfy the wrong formula `a ^ (m & (a | b))` by accident, so use
+        // pairs where a has bits that b lacks.
+        let mut x: u64 = 0x0123_4567_89AB_CDEF;
+        for _ in 0..256 {
+            x = x
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            let a = x;
+            let b = x.rotate_left(17) ^ 0x5555_5555_5555_5555;
+            assert_eq!(ct_select_u64(a, b, Choice::FALSE), a);
+            assert_eq!(ct_select_u64(a, b, Choice::TRUE), b);
         }
     }
 
@@ -270,6 +320,8 @@ mod tests {
         assert!(none.is_none().into_bool());
         assert_eq!(some.unwrap_or(99), 7);
         assert_eq!(none.unwrap_or(99), 99);
+        assert_eq!(some.unwrap_or_default(), 7);
+        assert_eq!(none.unwrap_or_default(), 0);
         assert_eq!(some.map(|x| x + 1).unwrap(), 8);
     }
 }

@@ -416,3 +416,240 @@ pub(crate) fn find_nonresidue_field<F: crate::field::Field + crate::ct::CtEq>(ha
         zc += 1;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Deterministic LCG; the tests need no external RNG.
+    struct Lcg(u64);
+
+    impl Lcg {
+        fn next(&mut self) -> u64 {
+            self.0 = self
+                .0
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            self.0
+        }
+
+        fn limbs(&mut self, n: usize) -> Vec<u64> {
+            (0..n).map(|_| self.next()).collect()
+        }
+    }
+
+    fn big(limbs: &[u64]) -> Big {
+        let mut v = limbs.to_vec();
+        trim(&mut v);
+        Big(v)
+    }
+
+    fn from_u128(v: u128) -> Big {
+        big(&[v as u64, (v >> 64) as u64])
+    }
+
+    fn to_u128(x: &Big) -> u128 {
+        assert!(x.0.len() <= 2, "value does not fit in u128");
+        let lo = *x.0.first().unwrap_or(&0) as u128;
+        let hi = *x.0.get(1).unwrap_or(&0) as u128;
+        lo | (hi << 64)
+    }
+
+    fn pow2(n: u32) -> Big {
+        big(&shl_bits(&[1], n))
+    }
+
+    #[test]
+    fn bit_length_counts_bits() {
+        assert_eq!(bit_length(&[]), 0);
+        assert_eq!(bit_length(&[0, 0]), 0);
+        assert_eq!(bit_length(&[1]), 1);
+        assert_eq!(bit_length(&[u64::MAX]), 64);
+        assert_eq!(bit_length(&[0, 1]), 65);
+        assert_eq!(bit_length(&[0, 1u64 << 63]), 128);
+    }
+
+    #[test]
+    fn cmp_and_ge_order_values() {
+        let small = big(&[5]);
+        let large = big(&[0, 1]);
+        assert_eq!(small.cmp_big(&large), Ordering::Less);
+        assert_eq!(large.cmp_big(&small), Ordering::Greater);
+        assert_eq!(large.cmp_big(&big(&[0, 1])), Ordering::Equal);
+        assert!(big_ge(&large.0, &small.0));
+        assert!(!big_ge(&small.0, &large.0));
+        assert!(big_ge(&small.0, &small.0));
+        // Limbs that differ only in the high word.
+        assert!(big_ge(&[0, 2], &[u64::MAX, 1]));
+        assert!(!big_ge(&[u64::MAX, 1], &[0, 2]));
+    }
+
+    #[test]
+    fn add_sub_mul_match_u128() {
+        let mut rng = Lcg(1);
+        for _ in 0..500 {
+            let x = rng.next() as u128;
+            let y = rng.next() as u128;
+            let (bx, by) = (from_u128(x), from_u128(y));
+            assert_eq!(to_u128(&bx.add(&by)), x + y);
+            assert_eq!(to_u128(&bx.mul(&by)), x * y);
+            let (d, borrow) = if x >= y { bx.sub(&by) } else { by.sub(&bx) };
+            let (hi, lo) = if x >= y { (x, y) } else { (y, x) };
+            assert_eq!(borrow, 0, "no borrow when the minuend is larger");
+            assert_eq!(to_u128(&d), hi - lo);
+            if x < y {
+                let (z, borrow) = bx.sub(&by);
+                assert_eq!(borrow, 1, "borrow flagged when subtracting a larger value");
+                assert!(z.is_zero());
+            }
+        }
+    }
+
+    #[test]
+    fn multilimb_ring_laws_hold() {
+        let mut rng = Lcg(2);
+        for _ in 0..40 {
+            let a = big(&rng.limbs(3));
+            let b = big(&rng.limbs(2));
+            let c = big(&rng.limbs(2));
+            assert!(a.mul(&b).0 == b.mul(&a).0, "commutativity");
+            assert!(a.mul(&b).mul(&c).0 == a.mul(&b.mul(&c)).0, "associativity");
+            assert!(
+                a.add(&b).mul(&c).0 == a.mul(&c).add(&b.mul(&c)).0,
+                "distributivity"
+            );
+            assert!(a.add(&b).sub(&b).0 .0 == a.0, "add then sub");
+        }
+    }
+
+    #[test]
+    fn shifts_match_powers_of_two() {
+        let mut rng = Lcg(3);
+        let a = big(&rng.limbs(3));
+        for n in 0..200u32 {
+            let p = pow2(n);
+            assert!(big(&shl_bits(&a.0, n)).0 == a.mul(&p).0, "shl {n}");
+            assert!(a.shr(n).0 == a.divmod(&p).0 .0, "shr {n}");
+            assert!(big(&shr_bits(&shl_bits(&a.0, n), n)).0 == a.0, "round trip {n}");
+        }
+    }
+
+    #[test]
+    fn divmod_reconstructs_the_dividend() {
+        let mut rng = Lcg(4);
+        for _ in 0..60 {
+            let a = big(&rng.limbs(4));
+            let m = big(&rng.limbs(2));
+            if m.is_zero() {
+                continue;
+            }
+            let (q, r) = a.divmod(&m);
+            assert_eq!(r.cmp_big(&m), Ordering::Less, "remainder < divisor");
+            assert!(q.mul(&m).add(&r).0 == a.0, "q*m + r == a");
+            assert!(a.reduce(&m).0 == r.0, "reduce is the remainder");
+        }
+    }
+
+    #[test]
+    fn reduce_fixes_residues_and_wraps_multiples() {
+        let mut rng = Lcg(5);
+        for _ in 0..40 {
+            let m = big(&rng.limbs(2));
+            if m.is_zero() {
+                continue;
+            }
+            let (_, r) = big(&rng.limbs(3)).divmod(&m);
+            // (k*m + r) mod m == r for any k.
+            let k = big(&rng.limbs(2));
+            let lifted = k.mul(&m).add(&r);
+            assert!(lifted.reduce(&m).0 == r.0);
+            assert!(r.reduce(&m).0 == r.0, "residues are fixed points");
+        }
+    }
+
+    #[test]
+    fn pow_mod_matches_u128_reference() {
+        fn ref_pow(mut base: u128, mut e: u64, m: u128) -> u128 {
+            let mut acc = 1 % m;
+            base %= m;
+            while e > 0 {
+                if e & 1 == 1 {
+                    acc = acc * base % m;
+                }
+                base = base * base % m;
+                e >>= 1;
+            }
+            acc
+        }
+        let mut rng = Lcg(6);
+        for _ in 0..200 {
+            let m = (rng.next() | 3) as u128; // > 1
+            let base = rng.next() as u128;
+            let e = rng.next() >> 40;
+            let got = big(&[base as u64, (base >> 64) as u64])
+                .pow_mod(&big(&[e]), &from_u128(m));
+            assert_eq!(to_u128(&got), ref_pow(base, e, m));
+        }
+    }
+
+    #[test]
+    fn trailing_zeros_counts_factors_of_two() {
+        for k in 0..130u32 {
+            let x = big(&shl_bits(&[3], k));
+            assert_eq!(x.trailing_zeros(), k, "3 * 2^{k}");
+        }
+        assert_eq!(Big(vec![]).trailing_zeros(), 0);
+    }
+
+    /// `q = p^k`, `q - 1 = 2^s * t`, and the Tonelli–Shanks exponents, checked
+    /// against their definitions rather than against values copied from code.
+    #[test]
+    fn tower_info_matches_its_definitions() {
+        use crate::params::Bls12381FpParams;
+        let p = big(&Bls12381FpParams::MODULUS);
+        for k in [1u32, 2, 6] {
+            let info = tower_info(k);
+            let mut q = Big::from_u64(1);
+            for _ in 0..k {
+                q = q.mul(&p);
+            }
+            let qm1 = q.dec();
+            let t = big(&info.t_exp);
+            assert_eq!(info.s, qm1.trailing_zeros(), "2-adicity, k={k}");
+            assert!(!t.is_zero() && (t.0[0] & 1) == 1, "t is odd, k={k}");
+            assert!(t.mul(&pow2(info.s)).0 == qm1.0, "q-1 = 2^s * t, k={k}");
+            assert!(big(&info.tp1_over_2).mul(&Big::from_u64(2)).0 == t.add(&Big::from_u64(1)).0, "(t+1)/2, k={k}");
+            assert!(big(&info.q_minus_2).add(&Big::from_u64(2)).0 == q.0, "q-2, k={k}");
+            assert!(big(&info.half).mul(&Big::from_u64(2)).add(&Big::from_u64(1)).0 == q.0, "(q-1)/2, k={k}");
+        }
+    }
+
+    #[test]
+    fn final_exponent_and_split_satisfy_their_identities() {
+        use crate::params::{Bls12381FpParams, Bls12381FrParams};
+        let p = big(&Bls12381FpParams::MODULUS);
+        let r = big(&Bls12381FrParams::MODULUS);
+        let mut p12 = Big::from_u64(1);
+        for _ in 0..12 {
+            p12 = p12.mul(&p);
+        }
+        let e = big(&bls12381_final_exp_exponent());
+        assert!(e.mul(&r).0 == p12.dec().0, "e * r == p^12 - 1");
+
+        // (p^6 - 1)(p^2 + 1) h == e, with h = (p^4 - p^2 + 1) / r.
+        let (p2, h) = bls12381_final_exp_split();
+        let p2 = big(&p2);
+        assert!(p2.0 == p.mul(&p).0, "split returns p^2");
+        let p6 = p2.mul(&p2).mul(&p2);
+        let lhs = p6.dec().mul(&p2.add(&Big::from_u64(1))).mul(&big(&h));
+        assert!(lhs.0 == e.0, "(p^6-1)(p^2+1)h == e");
+    }
+
+    #[test]
+    fn frobenius_exponent_is_p_minus_one_over_six() {
+        use crate::params::Bls12381FpParams;
+        let p = big(&Bls12381FpParams::MODULUS);
+        let k = big(&bls12381_frobenius_exponent());
+        assert!(k.mul(&Big::from_u64(6)).add(&Big::from_u64(1)).0 == p.0);
+    }
+}

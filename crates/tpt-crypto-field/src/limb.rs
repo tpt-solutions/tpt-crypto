@@ -39,3 +39,77 @@ pub const fn select(a: Limb, b: Limb, choice: u8) -> Limb {
     let mask = (choice as Limb).wrapping_neg();
     a ^ (mask & (a ^ b))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Edge values plus a fixed-seed LCG, so every run checks the same inputs.
+    fn samples() -> [u64; 7 + 512] {
+        let mut v = [0u64; 7 + 512];
+        let edges = [
+            0u64,
+            1,
+            2,
+            0x7FFF_FFFF_FFFF_FFFF,
+            0x8000_0000_0000_0000,
+            u64::MAX - 1,
+            u64::MAX,
+        ];
+        v[..7].copy_from_slice(&edges);
+        let mut x: u64 = 0x9E37_79B9_7F4A_7C15;
+        for slot in v[7..].iter_mut() {
+            x = x
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            *slot = x;
+        }
+        v
+    }
+
+    #[test]
+    fn adc_matches_u128_reference() {
+        for &a in &samples() {
+            for &b in &samples() {
+                for carry in [0u64, 1] {
+                    let want = u128::from(a) + u128::from(b) + u128::from(carry);
+                    assert_eq!(adc(a, b, carry), (want as u64, (want >> 64) as u64));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn sbb_matches_signed_reference() {
+        for &a in &samples() {
+            for &b in &samples() {
+                for borrow in [0u64, 1] {
+                    let want = i128::from(a) - i128::from(b) - i128::from(borrow);
+                    let diff = want.rem_euclid(1 << 64) as u64;
+                    let out_borrow = u64::from(want < 0);
+                    assert_eq!(sbb(a, b, borrow), (diff, out_borrow));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn widening_mul_matches_u128_reference() {
+        for &a in &samples() {
+            for &b in &samples() {
+                let p = u128::from(a) * u128::from(b);
+                assert_eq!(widening_mul(a, b), (p as u64, (p >> 64) as u64));
+            }
+        }
+    }
+
+    #[test]
+    fn select_picks_a_or_b_by_choice() {
+        for &a in &samples() {
+            for &b in &samples() {
+                assert_eq!(select(a, b, 0), a);
+                assert_eq!(select(a, b, 1), b);
+            }
+        }
+    }
+}
