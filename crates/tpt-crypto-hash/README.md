@@ -20,7 +20,7 @@ first half of pass 0 is part of the Argon2 design (see the `argon2` module docs)
 | MAC | `mac` | HMAC (generic over any `Hasher`) |
 | KDF | `kdf` | HKDF (extract / expand) |
 | Password hashing | `argon2` | Argon2id (RFC 9106, version 0x13; `alloc`) |
-| DRBG | — | `HmacDrbg` (NIST SP 800-90A), implements `DrbgCore` |
+| DRBG | — | `HmacDrbg` (NIST SP 800-90A), implements `DrbgCore`; ACVP KAT for SHA-2 and SHA-3 (300 records) |
 
 ## API
 

@@ -1,12 +1,17 @@
 //! HMAC-DRBG (SP 800-90A) ACVP known-answer tests
-//! (`tests/kat/hmac_drbg_acvp.txt`, distilled — see `tests/kat/PROVENANCE.md`).
+//! (`tests/kat/hmac_drbg_acvp.txt`, see `tests/kat/PROVENANCE.md`).
 //!
-//! Covers the SHA2-256 ACVP groups (both prediction-resistance and not, both
-//! returned-bits lengths). Each record instantiates from
-//! `entropy ‖ nonce` + personalization, replays the reseed/generate op list
-//! in order, and must reproduce the ACVP `returned` bytes exactly.
+//! Covers every SHA-2 and SHA-3 group of the ACVP `hmacDRBG-1.0` suite, with
+//! and without prediction resistance, at all returned-bits lengths (300
+//! records). SHA-1 groups are not covered because the crate has no SHA-1.
+//!
+//! Each record instantiates from `entropy ‖ nonce` + personalization, replays
+//! the reseed/generate op list in order, and must reproduce the ACVP `returned`
+//! bytes exactly.
 
 use tpt_crypto_core::DrbgCore;
+use tpt_crypto_hash::sha2::{Sha224, Sha256, Sha384, Sha512, Sha512_224, Sha512_256};
+use tpt_crypto_hash::sha3::{Sha3_224, Sha3_256, Sha3_384, Sha3_512};
 use tpt_crypto_hash::HmacDrbg;
 
 const VECTORS: &str = include_str!("kat/hmac_drbg_acvp.txt");
@@ -56,79 +61,94 @@ fn unhex(s: &str) -> Vec<u8> {
         .collect()
 }
 
+/// Run one record with the DRBG type `HmacDrbg<H, BLOCK, OUT>`, returning the
+/// output of the last generate call.
+fn run<H, const BLOCK: usize, const OUT: usize>(r: &Record) -> Vec<u8>
+where
+    H: tpt_crypto_hash::Hasher<OUT> + Default + Clone,
+{
+    let pr = f(r, "pr") == "true";
+    let ret_len: usize = f(r, "ret_len").parse().expect("ret_len");
+    let mut seed = unhex(f(r, "entropy"));
+    seed.extend_from_slice(&unhex(f(r, "nonce")));
+    let pers = unhex(f(r, "pers"));
+
+    let mut drbg = HmacDrbg::<H, BLOCK, OUT>::new(&pers, &seed);
+
+    // Ops in index order: `op<i>_(reseed|generate)_ai`, with an optional
+    // `op<i>_entropy` (the entropy of a reseed, or of a PR generate).
+    let mut ops: Vec<(usize, bool, Vec<u8>, Vec<u8>)> = r
+        .fields
+        .iter()
+        .filter_map(|(k, v)| {
+            let rest = k.strip_prefix("op")?;
+            let idx_end = rest.find('_')?;
+            let idx: usize = rest[..idx_end].parse().ok()?;
+            let kind = rest[idx_end + 1..].strip_suffix("_ai")?;
+            let entropy = unhex(f(r, &format!("op{idx}_entropy")));
+            Some((idx, kind == "generate", unhex(v), entropy))
+        })
+        .collect();
+    ops.sort_by_key(|(i, _, _, _)| *i);
+    assert!(ops.iter().any(|(_, g, _, _)| *g), "record has no generate op");
+
+    // ACVP semantics (checked against the ACVP-Server expected results):
+    // - PR groups: each generate is preceded by Reseed(op.entropy, op.ai), and
+    //   the generate call itself runs WITHOUT additional input.
+    // - non-PR groups: a reseed op is Reseed(op.entropy, op.ai); each generate
+    //   runs with its own op.ai as additional input.
+    let mut out = None;
+    for (_, is_generate, ai, entropy) in ops {
+        if !is_generate {
+            drbg.reseed(&entropy, &ai);
+            continue;
+        }
+        let mut buf = vec![0u8; ret_len];
+        if pr {
+            drbg.reseed(&entropy, &ai);
+            drbg.generate(&mut buf, &[]).expect("generate succeeds");
+        } else {
+            drbg.generate(&mut buf, &ai).expect("generate succeeds");
+        }
+        out = Some(buf);
+    }
+    out.expect("a generate op ran")
+}
+
 #[test]
-fn hmac_drbg_sha2_256_acvp() {
+fn hmac_drbg_acvp_all_sha2_and_sha3_groups() {
     let records = parse(VECTORS);
     let kats: Vec<&Record> = records.iter().filter(|r| r.kind == "kat").collect();
-    assert_eq!(kats.len(), 16, "expected 16 HMAC-DRBG records");
+    assert_eq!(kats.len(), 300, "expected 300 HMAC-DRBG records");
 
-    for r in kats {
-        let count = f(r, "count");
-        let pr = f(r, "pr") == "true";
-        let ret_len: usize = f(r, "ret_len").parse().expect("ret_len");
-        let mut seed = unhex(f(r, "entropy"));
-        seed.extend_from_slice(&unhex(f(r, "nonce")));
-        let pers = unhex(f(r, "pers"));
-
-        let mut drbg = HmacDrbg::<tpt_crypto_hash::sha2::Sha256, 64, 32>::new(&pers, &seed);
-
-        // Replay the op list in field order: `op<i>_(reseed|generate)_ai`,
-        // with an optional `op<i>_entropy` (reseed / pr-generate). The ACVP
-        // `returned` bits are the output of the LAST generate call.
-        let mut ops: Vec<(usize, bool, String)> = r
-            .fields
-            .iter()
-            .filter_map(|(k, v)| {
-                let rest = k.strip_prefix("op")?;
-                let idx_end = rest.find('_')?;
-                let idx: usize = rest[..idx_end].parse().ok()?;
-                let kind = rest[idx_end + 1..].strip_suffix("_ai")?;
-                Some((idx, kind == "generate", v.clone()))
-            })
-            .collect();
-        ops.sort_by_key(|(i, _, _)| *i);
-        let gens = ops.iter().filter(|(_, g, _)| *g).count();
-        assert!(gens > 0, "record has no generate op");
-        // ACVP semantics (pinned against the ACVP-Server expected results):
-        // - PR groups: each Generate is preceded by
-        //   Reseed(op.entropy, op.ai), and the Generate call itself runs
-        //   WITHOUT additional input (the reseed consumed it).
-        // - non-PR groups: the explicit reSeed op is
-        //   Reseed(op.entropy, op.ai); each Generate runs with its OWN
-        //   op.ai as additional input.
-        // `returned` is the last Generate call's full `ret_len` output.
-        let mut out = None;
-
-        for (idx, is_generate, ai) in ops {
-            let ai_bytes = if ai == "-" { Vec::new() } else { unhex(&ai) };
-            let ent_key = format!("op{idx}_entropy");
-            let ent_field = f(r, &ent_key);
-            let entropy = if ent_field.is_empty() {
-                Vec::new()
-            } else {
-                unhex(ent_field)
-            };
-            if !is_generate {
-                drbg.reseed(&entropy, &ai_bytes);
-                continue;
-            }
-            if pr {
-                drbg.reseed(&entropy, &ai_bytes);
-                let mut buf = vec![0u8; ret_len];
-                drbg.generate(&mut buf, &[]).expect("generate succeeds");
-                out = Some(buf);
-            } else {
-                let mut buf = vec![0u8; ret_len];
-                drbg.generate(&mut buf, &ai_bytes)
-                    .expect("generate succeeds");
-                out = Some(buf);
-            }
+    let mut failures = Vec::new();
+    let mut per_mode = std::collections::BTreeMap::new();
+    for r in &kats {
+        let mode = f(r, "mode");
+        let got = match mode {
+            "SHA2-224" => run::<Sha224, 64, 28>(r),
+            "SHA2-256" => run::<Sha256, 64, 32>(r),
+            "SHA2-384" => run::<Sha384, 128, 48>(r),
+            "SHA2-512" => run::<Sha512, 128, 64>(r),
+            "SHA2-512/224" => run::<Sha512_224, 128, 28>(r),
+            "SHA2-512/256" => run::<Sha512_256, 128, 32>(r),
+            "SHA3-224" => run::<Sha3_224, 144, 28>(r),
+            "SHA3-256" => run::<Sha3_256, 136, 32>(r),
+            "SHA3-384" => run::<Sha3_384, 104, 48>(r),
+            "SHA3-512" => run::<Sha3_512, 72, 64>(r),
+            other => panic!("unknown mode {other}"),
+        };
+        *per_mode.entry(mode.to_string()).or_insert(0usize) += 1;
+        if got != unhex(f(r, "returned")) {
+            failures.push(format!("{mode} count {}: returned bits mismatch", f(r, "count")));
         }
-        let want = unhex(f(r, "returned"));
-        assert_eq!(
-            out.as_deref(),
-            Some(want.as_slice()),
-            "[count {count}] returned bits mismatch"
-        );
     }
+    assert_eq!(per_mode.len(), 10, "expected 10 hash modes");
+    assert!(
+        failures.is_empty(),
+        "{} of {} records failed:\n{}",
+        failures.len(),
+        kats.len(),
+        failures.join("\n")
+    );
 }

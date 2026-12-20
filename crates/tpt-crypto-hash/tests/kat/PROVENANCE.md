@@ -22,8 +22,6 @@ against an independent reference implementation while wiring up the tests.
 
 ## Pending
 
-- NIST SP 800-90A CAVP HMAC-DRBG (SHA-256) known-answer vectors — `tests/drbg.rs`
-  currently pins behavioural properties only.
 - NIST CAVP long-message / Monte-Carlo vectors for SHA-2 / SHA-3.
 - RFC 7693 keyed BLAKE2b full vector file; additional BLAKE3 / K12 lengths.
 
@@ -67,3 +65,25 @@ Checksums (sha256, relative to `crates/tpt-crypto-hash/tests/kat/`):
   every block, so a wrong block fails the tag test.
 - The tests in `src/argon2.rs` pass against these values. Changing the
   vector values requires updating this entry.
+
+## `hmac_drbg_acvp.txt` — NIST ACVP hmacDRBG 1.0, full SHA-2 and SHA-3 set
+
+Replaces the earlier 16-record SHA2-256 extract. Consumed by `tests/drbg_kat.rs`.
+
+- Source: <https://github.com/usnistgov/ACVP-Server> `gen-val/json-files/hmacDRBG-1.0/`
+  (`prompt.json`, `expectedResults.json`), fetched 2026-12-20. Public domain.
+  Source sha256: `prompt.json` `37fbfa0128660c0698d1b64f51643f8ab2e37277e310bc13f2fd7491467188a2`,
+  `expectedResults.json` `478270d305cc6f30a930d3586cfb764e29658bc3d46da229f3b62cc7b06447c9`.
+- Scope: 300 records covering SHA2-224/256/384/512, SHA2-512/224, SHA2-512/256,
+  SHA3-224/256/384/512, with and without prediction resistance, all returned-bit
+  lengths. The SHA-1 groups (20 + 10 records) are omitted: the crate has no SHA-1.
+- Flow: instantiate(entropy ‖ nonce, pers); a reseed op reseeds with its entropy
+  and additional input; a generate op generates with its additional input, or, with
+  prediction resistance, reseeds with its entropy and additional input and then
+  generates with none.
+
+Checksums (sha256, relative to `crates/tpt-crypto-hash/tests/kat/`):
+
+| File | Sha256 |
+| --- | --- |
+| `hmac_drbg_acvp.txt` | `71eff848f49fbaf57f5b5dde478c4f2ced17b344927dd4d58915c00724649dd1` |
