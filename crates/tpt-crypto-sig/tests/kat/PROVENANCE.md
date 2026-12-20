@@ -37,6 +37,20 @@ Checksums (sha256, relative to `crates/tpt-crypto-sig/tests/kat/`):
 | `ml_dsa_acvp.txt` | `98fa5330bfb01236c0daca78dddc931cdbc5400123c81563af9cf3f797c12239` |
 
 
+## `hybrid_mldsa65_ref.txt` — independent reference, ML-DSA-65 half of the hybrid signature
+
+- Generator: `dilithium-py` 1.5.1 (independent Python FIPS 204 implementation),
+  `ML_DSA_65.key_derive` for the public key and `ML_DSA_65.sign(..., deterministic=True)`
+  for the signature. Both sign the hybrid-framed message `LABEL ‖ u8(|ctx|) ‖ ctx ‖ M`
+  with an empty FIPS 204 context. Each signature is self-verified before it is written.
+- Consumed by `tests/hybrid_mldsa_ref.rs`: key derivation, exact signature bytes from
+  `hybrid::sign`, standalone ML-DSA verification, and hybrid verify with a tampered-byte check.
+- Found a real bug while building it (2026-12-20): `ml_dsa::compute_rhoprime` computed
+  `ρ′ = H(K ‖ μ ‖ rnd)`; FIPS 204 Algorithm 7 is `H(K ‖ rnd ‖ μ)` with `rnd = 0³²` for
+  deterministic signing. Verification never uses `ρ′`, so the ACVP sigVer vectors could not
+  catch it. Fixed in `src/ml_dsa/mod.rs`.
+- Checksum: `sha256 9f047649876e81181ec8028ce06b87875402e8e10db9b3fa1e3405f9c35226cd`.
+
 # SLH-DSA KAT vectors — PROVENANCE
 
 ## `slh_dsa_acvp.txt` — NIST ACVP (FIPS 205), VERIFIED

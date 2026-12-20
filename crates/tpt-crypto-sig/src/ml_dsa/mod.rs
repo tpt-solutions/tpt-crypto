@@ -596,12 +596,15 @@ fn compute_mu(tr: &[u8; 64], ctx: &[u8], msg: &[u8], mu: &mut [u8; 64]) {
     shake256_concat(&[tr, &[0u8, ctx.len() as u8], ctx, msg], mu);
 }
 
-/// Compute `ρ′` from `K`, `μ`, and optional `rnd`.
+/// Compute `ρ′ = H(K ‖ rnd ‖ μ, 64)` (FIPS 204 Algorithm 7, line 6).
+///
+/// Deterministic signing uses `rnd = 0³²`, so `None` maps to the zero block.
+/// The order is `K ‖ rnd ‖ μ`: verification never reads `ρ′`, so only signing
+/// can expose a wrong order, and it does not match other implementations.
 fn compute_rhoprime(k_seed: &[u8; 32], mu: &[u8; 64], rnd: Option<&[u8; 32]>, out: &mut [u8; 64]) {
-    match rnd {
-        Some(r) => shake256_concat(&[k_seed, mu, r], out),
-        None => shake256_concat(&[k_seed, mu, &[0u8]], out),
-    }
+    let zero = [0u8; 32];
+    let r = rnd.unwrap_or(&zero);
+    shake256_concat(&[k_seed, r, mu], out);
 }
 
 /// Internal signing routine shared by deterministic and hedged entry points.
