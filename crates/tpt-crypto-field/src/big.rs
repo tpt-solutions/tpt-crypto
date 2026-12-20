@@ -750,6 +750,28 @@ mod tests {
     }
 
     #[test]
+    fn find_nonresidue_skips_residues_before_the_first_non_residue() {
+        // P-256 base field: p = 7 mod 8, so 2 is a residue and the search must advance.
+        use crate::ct::CtEq;
+        use crate::field::Field;
+        use crate::params::{P256Base, P256BaseParams};
+        let half = big(&P256BaseParams::MODULUS).dec().divmod(&Big::from_u64(2)).0.to_vec();
+        let minus_one = P256Base::one().neg();
+        let two = P256Base::enumerate(2);
+        assert!(two.pow_vartime(&half).ct_eq(&P256Base::one()).into_bool(), "2 is a residue");
+        let z: P256Base = find_nonresidue_field(&half);
+        assert!(z.pow_vartime(&half).ct_eq(&minus_one).into_bool());
+        assert!(z != two);
+        for k in 2u64.. {
+            let c = P256Base::enumerate(k);
+            if !c.is_zero().into_bool() && c.pow_vartime(&half).ct_eq(&minus_one).into_bool() {
+                assert!(c == z, "first non-residue in enumeration order");
+                break;
+            }
+        }
+    }
+
+    #[test]
     fn find_nonresidue_returns_the_smallest_nonresidue() {
         use crate::ct::CtEq;
         use crate::field::Field;
