@@ -1140,6 +1140,11 @@ Windows support). Honest labels: "exhaustively verified over a bounded domain" a
       public counts, but I have not classified them. Strict status needs straight-line
       code or a flag-source classifier. The checks in the source: `sample_ntt` branches only on public XOF output, `cbd` only on
       the public `eta`, and decapsulation selects with `ct_eq_bytes` and `ct_select_array`.
+      **Partial triage (2026-12-21):** `kem_cbd_asm_probe` (67): the flag-setters I traced are SHAKE absorb/squeeze length
+      dispatch (`cmpq $1..25` chain on a stored byte count) and loop control. None tests a sampled byte. Not every jump is
+      traced. `kem_asm_probe` (76), `kem_pke_asm_probe` (58) and `kem_pack_asm_probe` (48): the byte-compare branches I
+      checked (`cmpb $0` on a stack byte) are Keccak finished flags and sampling loop counters. The `ct_eq_bytes` and
+      `ct_select_array` regions are inlined with no symbol names, so they are not yet located in the asm. Still open.
 - [x] Ed25519 field add/sub, Ed25519 point add, and AEAD tag verify (16 and 32 bytes):
       probed and strict (`field_asm_probe`, `curve_asm_probe`, `aead_asm_probe`).
       **Finding (2026-11-11), fixed:** the first scan failed. Two problems:
