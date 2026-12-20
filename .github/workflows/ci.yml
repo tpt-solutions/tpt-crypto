@@ -20,6 +20,7 @@ jobs:
   fmt:
     name: fmt
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -30,6 +31,7 @@ jobs:
   clippy:
     name: clippy
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -40,6 +42,7 @@ jobs:
   test:
     name: test
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -53,6 +56,7 @@ jobs:
   no_std:
     name: no_std (${{ matrix.target }})
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       matrix:
         target:
@@ -69,6 +73,7 @@ jobs:
   target-feature-matrix:
     name: target-feature-matrix
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       matrix:
         features:
@@ -91,6 +96,7 @@ jobs:
   cargo-deny:
     name: cargo-deny
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       # Install cargo-deny directly rather than via cargo-deny-action@v1, whose
@@ -102,6 +108,7 @@ jobs:
   miri:
     name: miri (tpt-crypto-ct)
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@nightly
@@ -112,6 +119,7 @@ jobs:
   leakage:
     name: leakage (dudect Welch t-test)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -120,6 +128,7 @@ jobs:
   feature-powerset:
     name: feature-powerset (facade)
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -129,6 +138,7 @@ jobs:
   spec-verify:
     name: spec-verify
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -137,6 +147,7 @@ jobs:
   bench-smoke:
     name: bench-smoke
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -145,6 +156,7 @@ jobs:
   fuzz-smoke:
     name: fuzz-smoke
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@nightly
@@ -154,6 +166,7 @@ jobs:
   semver-checks:
     name: semver-checks
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     if: startsWith(github.ref, 'refs/tags/')
     steps:
       - uses: actions/checkout@v7
@@ -162,6 +175,7 @@ jobs:
   sbom:
     name: sbom
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -177,6 +191,7 @@ jobs:
     # Pinned to the workspace rust-version (edition 2021, rust-version 1.84).
     name: msrv (1.84)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@1.84.0
@@ -186,6 +201,7 @@ jobs:
     # Binary-level constant-time scan of the strict probe targets (todo V3).
     name: ct-asm
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -194,6 +210,7 @@ jobs:
   audit:
     name: cargo-audit
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # rustsec/audit-check posts its result as a check run, which needs
     # `checks: write`; the default GITHUB_TOKEN lacks it.
     permissions:
@@ -211,6 +228,7 @@ jobs:
     name: nightly fuzz (${{ matrix.target }})
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -244,6 +262,7 @@ jobs:
     name: nightly leakage (long)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -256,6 +275,7 @@ jobs:
     name: coverage
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
