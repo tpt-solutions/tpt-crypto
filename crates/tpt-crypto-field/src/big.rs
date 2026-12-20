@@ -652,4 +652,119 @@ mod tests {
         let k = big(&bls12381_frobenius_exponent());
         assert!(k.mul(&Big::from_u64(6)).add(&Big::from_u64(1)).0 == p.0);
     }
+
+    fn rand_u128(rng: &mut Lcg) -> u128 {
+        let hi = rng.next() as u128;
+        let lo = rng.next() as u128;
+        (hi << 64) | lo
+    }
+
+    /// Shift-and-add product, independent of the limb carry loop in `mul`.
+    fn ref_mul(a: &Big, b: &Big) -> Big {
+        let mut acc = Big(vec![]);
+        for j in 0..bit_length(&b.0) {
+            if (b.0[(j / 64) as usize] >> (j % 64)) & 1 == 1 {
+                acc = acc.add(&big(&shl_bits(&a.0, j)));
+            }
+        }
+        acc
+    }
+
+    #[test]
+    fn mul_matches_shift_and_add_reference() {
+        let mut rng = Lcg(0x5eed_0001);
+        for _ in 0..200 {
+            let na = 1 + (rng.next() % 4) as usize;
+            let nb = 1 + (rng.next() % 4) as usize;
+            let a = big(&rng.limbs(na));
+            let b = big(&rng.limbs(nb));
+            assert!(a.mul(&b).0 == ref_mul(&a, &b).0);
+        }
+    }
+
+    #[test]
+    fn mul_propagates_carries_across_limbs() {
+        // (2^(64n) - 1)^2 = 1 + (2^(64n) - 2) * 2^(64n): every partial product carries.
+        for n in 1..=4usize {
+            let ones = vec![u64::MAX; n];
+            let sq = big(&ones).mul(&big(&ones));
+            let mut want = vec![0u64; 2 * n];
+            want[0] = 1;
+            for limb in want.iter_mut().skip(n) {
+                *limb = u64::MAX;
+            }
+            want[n] = u64::MAX - 1;
+            assert!(sq.0 == big(&want).0, "(2^(64n)-1)^2 for n={n}");
+        }
+    }
+
+    #[test]
+    fn mul_by_zero_is_zero() {
+        let x = big(&[3, 9]);
+        assert!(x.mul(&Big(vec![])).0.is_empty());
+        assert!(Big(vec![]).mul(&x).0.is_empty());
+    }
+
+    #[test]
+    fn add_pow2_adds_powers_of_two_with_carry() {
+        let mut rng = Lcg(0x5eed_0002);
+        for shift in [0u32, 1, 63, 64, 65, 127, 128, 200, 255] {
+            for _ in 0..8 {
+                let n = 1 + (rng.next() % 3) as usize;
+                let mut q = rng.limbs(n);
+                let want = big(&q).add(&pow2(shift));
+                add_pow2(&mut q, shift);
+                assert!(big(&q).0 == want.0, "shift {shift}");
+            }
+        }
+        // A carry that runs off the top limb must push a new limb.
+        let mut q = vec![u64::MAX, u64::MAX];
+        add_pow2(&mut q, 0);
+        assert!(q == vec![0, 0, 1]);
+        // A shift past the end must grow q with zero limbs first.
+        let mut q = vec![7u64];
+        add_pow2(&mut q, 130);
+        assert!(big(&q).0 == big(&[7]).add(&pow2(130)).0);
+    }
+
+    #[test]
+    fn is_one_only_for_the_single_limb_one() {
+        assert!(Big(vec![1]).is_one());
+        assert!(!Big(vec![]).is_one());
+        assert!(!Big(vec![0]).is_one());
+        assert!(!Big(vec![2]).is_one());
+        assert!(!Big(vec![1, 0]).is_one());
+        assert!(!Big(vec![1, 1]).is_one());
+    }
+
+    #[test]
+    fn reduce_matches_u128_remainder() {
+        let mut rng = Lcg(0x5eed_0003);
+        for _ in 0..300 {
+            let a = rand_u128(&mut rng);
+            let shift = (rng.next() % 127) as u32;
+            let m = (rand_u128(&mut rng) >> shift).max(1);
+            let got = from_u128(a).reduce(&from_u128(m));
+            assert_eq!(to_u128(&got), a % m, "a={a} m={m}");
+        }
+    }
+
+    #[test]
+    fn find_nonresidue_returns_the_smallest_nonresidue() {
+        use crate::ct::CtEq;
+        use crate::field::Field;
+        use crate::params::{Bls12381Fp, Bls12381FpParams};
+        // Euler's criterion: z is a non-residue iff z^((p-1)/2) == -1.
+        let half = big(&Bls12381FpParams::MODULUS).dec().divmod(&Big::from_u64(2)).0.to_vec();
+        let minus_one = Bls12381Fp::one().neg();
+        let z: Bls12381Fp = find_nonresidue_field(&half);
+        assert!(z.pow_vartime(&half).ct_eq(&minus_one).into_bool(), "z is a non-residue");
+        for k in 2u64.. {
+            let c = Bls12381Fp::enumerate(k);
+            if !c.is_zero().into_bool() && c.pow_vartime(&half).ct_eq(&minus_one).into_bool() {
+                assert!(c == z, "first non-residue in enumeration order");
+                break;
+            }
+        }
+    }
 }
