@@ -95,11 +95,36 @@ fn ghash_update(h: &[u8; 16], mut y: [u8; 16], data: &[u8]) -> [u8; 16] {
 
 /// AES-GCM keyed with a 128-bit AES key.
 ///
-/// Only the 12-byte nonce form of GCM is supported (the SP 800-38D default);
-/// other nonce lengths return [`Error::InvalidLength`].
+/// The [`Aead`] impl uses the 12-byte nonce and 16-byte tag form (the SP 800-38D
+/// default). For other IV lengths and truncated tags use `seal_detached_var` /
+/// `open_detached_var`.
 pub struct Aes128Gcm(Aes);
+/// AES-GCM with a 192-bit key. Only the variable-IV / variable-tag methods are
+/// provided; the fixed 12-byte [`Aead`] impl exists for 128- and 256-bit keys.
+pub struct Aes192Gcm(Aes);
 /// AES-GCM with a 256-bit key.
 pub struct Aes256Gcm(Aes);
+
+impl Aes192Gcm {
+    /// Build from a 24-byte key.
+    pub fn new(key: &[u8]) -> Result<Self> {
+        if key.len() != 24 {
+            return Err(Error::InvalidLength);
+        }
+        Ok(Aes192Gcm(Aes::new_192(key)))
+    }
+
+    /// Seal `buf` in place with an IV of any non-empty length and a `tag.len()`-byte
+    /// tag (4 to 16 bytes), per SP 800-38D.
+    pub fn seal_detached_var(&self, iv: &[u8], aad: &[u8], buf: &mut [u8], tag: &mut [u8]) -> Result<()> {
+        seal_var(&self.0, iv, aad, buf, tag)
+    }
+
+    /// Open `buf` in place, verifying a `tag.len()`-byte tag first.
+    pub fn open_detached_var(&self, iv: &[u8], aad: &[u8], buf: &mut [u8], tag: &[u8]) -> Result<()> {
+        open_var(&self.0, iv, aad, buf, tag)
+    }
+}
 
 impl Aes128Gcm {
     /// Build from a 16-byte key.
@@ -171,6 +196,107 @@ fn gcm_inner(
             }
             _ => Err(Error::Verification),
         }
+    }
+}
+
+/// Per-message GCM state: the hash key `H`, `E(K, J0)`, and the first counter block.
+struct GcmCtx {
+    h: [u8; 16],
+    e_j0: [u8; 16],
+    cb: [u8; 16],
+}
+
+/// Accept any non-empty IV (SP 800-38D §7.1) and tags of 4 to 16 bytes.
+fn check_var_args(iv: &[u8], tag_len: usize) -> Result<()> {
+    if iv.is_empty() || !(4..=16).contains(&tag_len) {
+        return Err(Error::InvalidLength);
+    }
+    Ok(())
+}
+
+/// Derive `J0` and the per-message keys for an IV of any length.
+///
+/// A 96-bit IV gives `J0 = IV ‖ 0³¹ ‖ 1`. Any other length gives
+/// `J0 = GHASH_H(IV ‖ 0^(s+64) ‖ [len(IV)]₆₄)`.
+fn gcm_ctx(cipher: &Aes, iv: &[u8]) -> GcmCtx {
+    let h = cipher.encrypt_block(&[0u8; 16]);
+    let j0 = if iv.len() == 12 {
+        let mut j0 = [0u8; 16];
+        j0[..12].copy_from_slice(iv);
+        j0[15] = 1;
+        j0
+    } else {
+        let y = ghash_update(&h, [0u8; 16], iv);
+        let mut len_block = [0u8; 16];
+        len_block[8..].copy_from_slice(&((iv.len() as u64) << 3).to_be_bytes());
+        gh_step(&h, &y, &len_block)
+    };
+    let e_j0 = cipher.encrypt_block(&j0);
+    let mut cb = j0;
+    inc32(&mut cb);
+    GcmCtx { h, e_j0, cb }
+}
+
+/// Full 128-bit tag over `AAD` and the ciphertext `ct`.
+fn gcm_full_tag(ctx: &GcmCtx, aad: &[u8], ct: &[u8]) -> [u8; 16] {
+    let mut y = ghash_update(&ctx.h, [0u8; 16], aad);
+    y = ghash_update(&ctx.h, y, ct);
+    let mut len_block = [0u8; 16];
+    len_block[..8].copy_from_slice(&((aad.len() as u64) << 3).to_be_bytes());
+    len_block[8..].copy_from_slice(&((ct.len() as u64) << 3).to_be_bytes());
+    y = gh_step(&ctx.h, &y, &len_block);
+    let mut tag = [0u8; 16];
+    for i in 0..16 {
+        tag[i] = y[i] ^ ctx.e_j0[i];
+    }
+    tag
+}
+
+/// Seal with an IV of any length and a truncated tag written to `tag`.
+fn seal_var(cipher: &Aes, iv: &[u8], aad: &[u8], buf: &mut [u8], tag: &mut [u8]) -> Result<()> {
+    check_var_args(iv, tag.len())?;
+    let ctx = gcm_ctx(cipher, iv);
+    ctr_xor(cipher, &ctx.cb, buf);
+    let full = gcm_full_tag(&ctx, aad, buf);
+    tag.copy_from_slice(&full[..tag.len()]);
+    Ok(())
+}
+
+/// Open with an IV of any length. The tag is checked before any plaintext is released.
+fn open_var(cipher: &Aes, iv: &[u8], aad: &[u8], buf: &mut [u8], tag: &[u8]) -> Result<()> {
+    check_var_args(iv, tag.len())?;
+    let ctx = gcm_ctx(cipher, iv);
+    let full = gcm_full_tag(&ctx, aad, buf);
+    if !bool::from(tpt_crypto_ct::ct_eq_bytes(tag, &full[..tag.len()])) {
+        return Err(Error::Verification);
+    }
+    ctr_xor(cipher, &ctx.cb, buf);
+    Ok(())
+}
+
+impl Aes128Gcm {
+    /// Seal `buf` in place with an IV of any non-empty length and a `tag.len()`-byte
+    /// tag (4 to 16 bytes), per SP 800-38D.
+    pub fn seal_detached_var(&self, iv: &[u8], aad: &[u8], buf: &mut [u8], tag: &mut [u8]) -> Result<()> {
+        seal_var(&self.0, iv, aad, buf, tag)
+    }
+
+    /// Open `buf` in place, verifying a `tag.len()`-byte tag first.
+    pub fn open_detached_var(&self, iv: &[u8], aad: &[u8], buf: &mut [u8], tag: &[u8]) -> Result<()> {
+        open_var(&self.0, iv, aad, buf, tag)
+    }
+}
+
+impl Aes256Gcm {
+    /// Seal `buf` in place with an IV of any non-empty length and a `tag.len()`-byte
+    /// tag (4 to 16 bytes), per SP 800-38D.
+    pub fn seal_detached_var(&self, iv: &[u8], aad: &[u8], buf: &mut [u8], tag: &mut [u8]) -> Result<()> {
+        seal_var(&self.0, iv, aad, buf, tag)
+    }
+
+    /// Open `buf` in place, verifying a `tag.len()`-byte tag first.
+    pub fn open_detached_var(&self, iv: &[u8], aad: &[u8], buf: &mut [u8], tag: &[u8]) -> Result<()> {
+        open_var(&self.0, iv, aad, buf, tag)
     }
 }
 

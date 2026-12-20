@@ -58,11 +58,15 @@ Not audited. Inline KAT coverage is per-module (FIPS-197 incl. C.3, SP 800-38A
 F.1.1, NIST GCM Appendix B, RFC 8439 §2.5.2, RFC 8452 C.1). The full RFC 8452
 Appendix C corpus runs from `tests/rfc8452.rs`.
 
+Coverage:
+
+- NIST CAVP AES-GCM (CAVS 14.0): 1885 sampled records in `tests/cavp_gcm.rs` (AES-128/192/256, IV lengths 8/96/1024, tags 32 to 128 bits). The full `.rsp` corpus (about 17 MB) was run locally, not committed.
+- Wycheproof AEAD vectors (AES-GCM, ChaCha20-Poly1305) run in `tests/wycheproof.rs`. `acceptable` verdicts are not checked.
+- `CtrDrbg` (SP 800-90A, AES-128/192/256, with and without the derivation function): all 180 AES records of the NIST ACVP `ctrDRBG` 1.0 AFT suite in `tests/acvp_ctr_drbg.rs`. The 3DES groups are not implemented.
+
 Known gaps:
 
-- NIST CAVP GCM `.rsp` vectors are not vendored (only the Appendix B cases are inline).
-- Wycheproof AEAD vectors (AES-GCM, ChaCha20-Poly1305) run in `tests/wycheproof.rs`. Not covered: non-96-bit IVs and AES-192 (no such API yet), and `acceptable` verdicts.
-- `CtrDrbg` is not yet wired to CAVP vectors.
+- The variable-IV and truncated-tag API (`seal_detached_var` / `open_detached_var`) is not an `Aead` trait impl; the trait stays 12-byte-nonce, 16-byte-tag.
 - No external audit.
 
 ## License
