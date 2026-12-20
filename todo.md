@@ -1143,8 +1143,13 @@ Windows support). Honest labels: "exhaustively verified over a bounded domain" a
       **Partial triage (2026-12-21):** `kem_cbd_asm_probe` (67): the flag-setters I traced are SHAKE absorb/squeeze length
       dispatch (`cmpq $1..25` chain on a stored byte count) and loop control. None tests a sampled byte. Not every jump is
       traced. `kem_asm_probe` (76), `kem_pke_asm_probe` (58) and `kem_pack_asm_probe` (48): the byte-compare branches I
-      checked (`cmpb $0` on a stack byte) are Keccak finished flags and sampling loop counters. The `ct_eq_bytes` and
-      `ct_select_array` regions are inlined with no symbol names, so they are not yet located in the asm. Still open.
+      checked (`cmpb $0` on a stack byte) are Keccak finished flags and sampling loop counters. The decapsulation probe
+      inlines `ct_eq_bytes` and `ct_select_array`, so those regions are found in the separate probe below. The other jumps
+      in the decapsulation, K-PKE and pack probes are not yet classified. Still open.
+      **Implicit-rejection tail triaged (2026-12-21):** new probe `kem_reject_asm_probe` (`ct_eq_bytes` + `ct_select_array`
+      on 1088-byte ciphertexts and 32-byte secrets). Its 8 jumps all test public lengths (minimum length, threshold checks,
+      loop bounds, a length bit). The comparison accumulates with `pxor`/`por`/`orb`, sets its flag with `sete`, and
+      selects with `pcmpgtb`/`pand`/`pandn`/`por`: no branch on secret data. Registered as report-only in `xtask`.
 - [x] Ed25519 field add/sub, Ed25519 point add, and AEAD tag verify (16 and 32 bytes):
       probed and strict (`field_asm_probe`, `curve_asm_probe`, `aead_asm_probe`).
       **Finding (2026-11-11), fixed:** the first scan failed. Two problems:
