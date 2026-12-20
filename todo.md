@@ -168,12 +168,12 @@ variant (feature-gated re-exports instead of steps 3–6).
        whereas HMAC accepts arbitrary-length keys) — it exposes its own
        constant-time `Hmac::verify` instead. Covered by
        `tests/digest_compat.rs` (gated on `digest`).
-- [~] KATs: NIST CAVP (SHA-2, SHA-3, SHAKE), RFC 7693 (BLAKE2), official BLAKE3
+- [x] KATs: NIST CAVP (SHA-2, SHA-3, SHAKE), RFC 7693 (BLAKE2), official BLAKE3
       test vectors, K12 (RFC 9861), RFC 4231 (HMAC), RFC 5869 (HKDF),
       NIST SP 800-185 (cSHAKE/KMAC) — in `tests/kat.rs` +
-      `tests/kat/PROVENANCE.md`. NIST SP 800-90A DRBG KAT vectors pending
-      (`tests/drbg.rs` pins behavioural properties for now).
-      Remaining gap: NIST SP 800-90A DRBG KAT vectors (`tests/drbg.rs` pins behaviour only).
+      `tests/kat/PROVENANCE.md`. NIST ACVP HMAC-DRBG for every SHA-2 and SHA-3
+      group (300 records, `tests/drbg_kat.rs`).
+      Remaining gap: none recorded. SHA-1 HMAC-DRBG groups are out of scope (no SHA-1 in this crate).
 - [x] All fixed-time (no data-dependent branch/index); proptest: streaming ==
       one-shot for random chunkings (`tests/props.rs`) + XOF split-invariance.
 - [x] `specs/sha256.telos`, `specs/keccak_f.telos`
@@ -327,11 +327,12 @@ variant (feature-gated re-exports instead of steps 3–6).
       `tests/hash_to_curve.rs` (provenance in `tests/kat/PROVENANCE.md`).
       draft-irtf-cfrg BLS12-381 *pairing/signature* vectors still pending.
       Remaining gap: draft-irtf-cfrg BLS12-381 pairing and signature vectors. P-256/P-384 use RFC 5903, not the CAVP `.rsp` set.
-- [~] proptest: `k·(l·P) == (k·l)·P`, `pairing` bilinearity, compress round-trip
+- [x] proptest: `k·(l·P) == (k·l)·P`, `pairing` bilinearity, compress round-trip
       — Weierstrass: `(a+b)·G == a·G + b·G` + SEC1 compress/uncompress round-trip
       covered in `tests/weierstrass.rs`.
       Pairing bilinearity is tested in `tpt-crypto-curve/tests/bls12_381.rs` (2026-12-20 check).
-      Remaining gap: a `k·(l·P) == (k·l)·P` property test for the curve scalar multiply; the pairing item is closed.
+      `k·(l·P) == (k·l)·P` for P-256, P-384 and Ed25519 is in `tests/scalar_assoc.rs`.
+      Remaining gap: none recorded.
 - [x] `specs/scalarmul_ct.telos` (timing ⟂ scalar)
       — covers the P-256/P-384 fixed-length double-and-add (`ct_select` per bit,
       complete RCB formulas); functional side discharged by the RFC 5903 KATs.
@@ -348,13 +349,14 @@ variant (feature-gated re-exports instead of steps 3–6).
       through `tpt-crypto-ct::arch`. Inline KATs (FIPS-197). Decrypt path / equiv
       inverse not needed (CTR-only use). Perf: no bitsliced parallel path.
       Remaining gap: no bitsliced parallel path (performance only). The S-box is algebraic and constant-time.
-- [~] GHASH (carryless mul: portable Shoup-table-free + `pclmulqdq` path); GCM
+- [x] GHASH (carryless mul: portable Shoup-table-free + `pclmulqdq` path); GCM
       — `src/gcm.rs`: branch-free portable GF(2¹²⁸) multiply (GHASH bit order
       fixed — multiplier consumed MSB-first), GHASH, `Aes128Gcm`/`Aes256Gcm`;
       CTR-then-GHASH ordering per SP 800-38D, ct tag verify before plaintext
       release. `pclmulqdq` path routed via `tpt-crypto-ct`. NIST GCM Appendix B
       TC1/TC2 inline KATs pass (verified against OpenSSL).
-      Remaining gap: NIST CAVP GCM `.rsp` corpus (listed under Known gaps in `crates/tpt-crypto-aead/README.md`).
+      Remaining gap: none recorded. 1885 sampled CAVP GCM records run in `tests/cavp_gcm.rs`
+      (AES-128/192/256, IV 8/96/1024 bits, tags 32 to 128 bits).
 - [x] ChaCha20 + Poly1305 (RFC 8439); XChaCha20-Poly1305 (draft-irtf-cfrg)
       — `src/chacha.rs`: ChaCha20 block/stream, Poly1305, `ChaCha20Poly1305`,
       `XChaCha20Poly1305` (HChaCha20). **FIXED:** the Poly1305 core used a
@@ -382,7 +384,7 @@ variant (feature-gated re-exports instead of steps 3–6).
       `tests/kat/rfc8452.txt` (50 vectors: C.1 AES-128, C.2 AES-256, C.3
       counter wrap) + `tests/rfc8452.rs` (encrypt byte-equality + decrypt
       round trip per record) + PROVENANCE.
-- [~] `CtrDrbg` (SP 800-90A) implementing `DrbgCore`
+- [x] `CtrDrbg` (SP 800-90A) implementing `DrbgCore`
       — `src/ctr_drbg.rs`: AES-256 CTR-DRBG (no DF), `update` (key rebuilt into
       fresh `Zeroizing` buffer), instantiate/reseed/generate, inline tests.
       Wired to `DrbgCore`; behavioural tests only. SP-literal reading
@@ -393,7 +395,9 @@ variant (feature-gated re-exports instead of steps 3–6).
       be reproduced under any instantiate/reseed/flow/counter-width
       combination (~6k variants, two independent implementations); left for
       a future pass with the NIST ACVP reference server.
-      Remaining gap: NIST SP 800-90A CTR-DRBG KAT vectors. Tests are behavioural only.
+      Remaining gap: none. All 180 AES records of the NIST ACVP ctrDRBG AFT suite pass
+      (`tests/acvp_ctr_drbg.rs`, with and without the derivation function and prediction
+      resistance). The 3DES groups are not implemented.
 - [x] API: `Aead` trait (`encrypt`/`decrypt` in-place + detached tag), AAD,
       ct tag comparison (`ct_eq`), `Nonce`/`Tag` newtypes
       — `src/api.rs`: const-generic `Aead<NONCE_LEN, TAG_LEN>`, detached +
@@ -402,13 +406,13 @@ variant (feature-gated re-exports instead of steps 3–6).
 - [x] Optional `aead` trait-compat impls behind `aead` feature
       — `src/aead_compat.rs` behind the `aead-trait` feature (`aead` 0.6);
       `cargo test -p tpt-crypto-aead --all-features` re-checked 2026-12-20: green.
-- [~] KATs: NIST GCM/CAVP, RFC 8439, RFC 8452, Wycheproof (AES-GCM, ChaCha20Poly1305)
+- [x] KATs: NIST GCM/CAVP, RFC 8439, RFC 8452, Wycheproof (AES-GCM, ChaCha20Poly1305)
       — inline per-module vectors (FIPS-197 AES, RFC 8439 ChaCha/Poly1305,
       NIST GCM Appendix B TC1/TC2) + `tests/kat/rfc8452.txt` (full RFC 8452
       Appendix C, 50 records) with PROVENANCE and `tests/props.rs` round-trip/
-      bitflip props. Still missing: NIST CAVP GCM `.rsp` / Wycheproof AEAD
-      JSON corpora.
-      Remaining gap: NIST CAVP GCM `.rsp` corpus. Wycheproof AEAD vectors are consumed by `tests/wycheproof.rs`.
+      bitflip props. CAVP GCM `.rsp` sample in `tests/cavp_gcm.rs`; Wycheproof
+      AEAD JSON in `tests/wycheproof.rs`.
+      Remaining gap: none recorded.
 - [x] proptest: `decrypt(encrypt(m)) == m`; any ciphertext/tag/AAD bitflip → error
       — `tests/props.rs` (rand-based): round-trip + single-bit-flip rejection for
       AES-128/256-GCM, ChaCha20/XChaCha20-Poly1305, AES-128/256-GCM-SIV. All
@@ -589,7 +593,7 @@ variant (feature-gated re-exports instead of steps 3–6).
 - [x] Optional `signature` trait-compat impls behind `signature` feature
       — `src/signature_impls.rs` implements `signature::Signer`/`Verifier` for the
       sig schemes (265 lines). Checked 2026-12-20: `cargo test -p tpt-crypto-sig --features signature` passes.
-- [~] KATs: FIPS 204 & 205 ACVP, RFC 8032 (Ed25519), RFC 6979 + NIST CAVP (ECDSA),
+- [x] KATs: FIPS 204 & 205 ACVP, RFC 8032 (Ed25519), RFC 6979 + NIST CAVP (ECDSA),
       Wycheproof (ECDSA/EdDSA), draft-irtf-cfrg-bls-signature vectors
       — RFC 8032 §7.1 test-1 in `tests/ed25519.rs`; RFC 6979 A.2.5/A.2.6
       deterministic ECDSA KATs in `tests/ecdsa.rs`. BLS **done**:
@@ -614,7 +618,8 @@ variant (feature-gated re-exports instead of steps 3–6).
       harness also asserted nothing until now (`run_sv` printed but never
       checked) — it asserts `got == want` since 2026-10-03. NIST CAVP `.rsp`
       sets not added (Wycheproof + RFC 6979 + RFC 8032 cover the surface).
-      Remaining gap: SLH-DSA (FIPS 205) ACVP vectors are not recorded. The note covers ML-DSA ACVP, Ed25519, ECDSA and BLS.
+      SLH-DSA ACVP (96 records, `tests/slh_dsa_kat.rs`) passes in release mode.
+      Remaining gap: none recorded.
 - [~] proptest: `verify(pk, m, sign(sk, m))` ok; wrong key/msg/ctx → `Verification`;
       `verify_aggregate` iff all inputs valid
       — `tests/ml_dsa_props.rs` now real (rand-based, all 3 param sets): honest
@@ -660,9 +665,11 @@ variant (feature-gated re-exports instead of steps 3–6).
 - [x] Fiat-Shamir `Transcript` (Merlin-style STROBE-lite on SHAKE256):
       `append_message`, `challenge_scalar` — `src/transcript.rs`. Exercised end to end by
       `tests/plonk.rs` and `tests/range_proof.rs` (reconciled 2026-12-20).
-- [~] Pedersen commitments over BLS12-381 G1 / Ed25519 (`commit(value, blinding)`)
-      — `src/pedersen.rs` + `src/generators.rs` + `src/group.rs` (Ed25519 only).
-      Remaining gap: commitments over BLS12-381 G1. The current implementation is Ed25519 only.
+- [x] Pedersen commitments over BLS12-381 G1 / Ed25519 (`commit(value, blinding)`)
+      — Ed25519: `src/pedersen.rs` + `src/generators.rs` + `src/group.rs`. BLS12-381 G1:
+      `src/pedersen_bls.rs` (RFC 9380 generators, homomorphism / hiding / round-trip tests,
+      and a generator regression pin).
+      Remaining gap: none recorded.
 - [~] Inner-product argument; Bulletproofs range proofs — single + aggregated,
       ranges up to `2^64` (`prove_range`, `verify_range` per spec API)
       — `src/ipa.rs` + `src/bulletproofs.rs` (`prove_range`/`verify_range`,
@@ -978,22 +985,26 @@ Each item is its own commit so any can be dropped.
       All listed recipes are done (2026-12-20 reconciliation: the child list now names every recipe).
 - [x] `NonceSequence` counter-nonce type for protocols that need explicit nonces.
 - [x] STREAM-style chunked AEAD for large payloads (age-style), with KATs. Whole-buffer API (`tpt_crypto_aead::stream_seal` / `stream_open`, ChaCha20-Poly1305); KAT is an independent Python `cryptography` vector. No incremental reader/writer yet.
-- [~] Hybrid KEM: X25519 + ML-KEM-768 combiner (X-Wing-style), with KATs and fuzz target.
+- [x] Hybrid KEM: X25519 + ML-KEM-768 combiner (X-Wing-style), with KATs and fuzz target.
       - [x] `tpt-crypto-kem::xwing`: keygen from a 32-byte seed (SHAKE256 expansion), encaps/decaps,
             SHA3-256 combiner with the draft label. Expansion, X25519 component and combiner are
             checked against Python references. Fuzz targets `xwing_decapsulate` and `xwing_encapsulate_pk`.
-      - [ ] Official test vectors: none published yet by the draft, so there is no independent
-            end-to-end KAT. Wire format is unstable until the draft is final.
+      - [x] Official test vectors: the draft repository's `spec/test-vectors.json` (3 records:
+            keygen, encaps, decaps) pass bit-for-bit (`tests/xwing_draft_kat.rs`). The wire
+            format is still a draft and may change.
       - [x] Plain ML-KEM `encapsulate` / `encapsulate_msg` now run the FIPS 203 §7.2 check and return
             `Result` (breaking change, crate unreleased). Regression test: `tests/encaps_validation.rs`, all parameter sets.
-      Remaining gap: see the open sub-items (official X-Wing vectors).
+      Remaining gap: none for the KEM. The HPKE hybrid KEM is open (see the HPKE item).
 - [~] Hybrid signature: Ed25519 + ML-DSA-65 composite, with KATs.
       - [x] `tpt-crypto-sig::hybrid`: both signatures required, over `LABEL ‖ len(ctx) ‖ ctx ‖ M`. Ed25519
             component checked against a Python `cryptography` reference. Fuzz target `hybrid_verify`.
       - [ ] This is a crate-specific encoding, not the IETF composite wire format
-            (draft-ietf-lamps-pq-composite-sigs). Switch to it once that draft is final, or drop the item.
-      - [ ] No independent end-to-end KAT for the ML-DSA half of the hybrid (ML-DSA itself has FIPS 204 KATs).
-      Remaining gap: see the open sub-items (IETF composite format, ML-DSA half end-to-end KAT).
+            (draft-ietf-lamps-pq-composite-sigs). Status 2026-12-20: the draft is in the RFC
+            Editor queue (revision 19), not yet published. Switch once it is an RFC, or drop the item.
+      - [x] Independent end-to-end KAT for the ML-DSA half (`tests/hybrid_mldsa_ref.rs`, dilithium-py
+            reference). It found and fixed a FIPS 204 Algorithm 7 deviation in `ml_dsa::compute_rhoprime`
+            (`ρ′` input order) that the sigVer vectors could not catch.
+      Remaining gap: the IETF composite format sub-item.
 - [~] HPKE (RFC 9180) in `tpt-crypto-kem::hpke`: all four modes (base, PSK, auth,
       auth-PSK) over DHKEM(X25519, HKDF-SHA256) with ChaCha20-Poly1305 and AES-128-GCM.
       Matches the official vectors for `enc`, key, base nonce, exporter, per-sequence
@@ -1003,7 +1014,9 @@ Each item is its own commit so any can be dropped.
       - [ ] Hybrid KEM (X25519 + ML-KEM-768) as an HPKE KEM, once the X-Wing draft
             publishes test vectors (its current vectors are a placeholder).
       - [x] Benchmark row in `benches/BUDGET.md` (HPKE base setup+seal and setup-receiver; quick run).
-      Remaining gap: hybrid KEM as an HPKE KEM (waits on X-Wing vectors).
+      Remaining gap: hybrid KEM as an HPKE KEM. X-Wing vectors now exist, but draft-ietf-hpke-pq
+      (-05) defines its own X25519 + ML-KEM-768 hybrid, with ML-KEM-only test vectors. Not
+      implemented: an X-Wing codepoint would be unverified and may not interoperate.
 - [x] Key encoding module: DER / PEM / SPKI / PKCS#8 for Ed25519, P-256/384 and RSA public
       keys (closes the RSA SPKI gap); optional JWK. Strict minimal DER; fuzz targets added.
       - [x] `tpt-crypto-sig::encoding`: Ed25519 SPKI + PKCS#8 (RFC 8410), RSA SPKI (RFC 8017),
@@ -1062,8 +1075,9 @@ Each item is its own commit so any can be dropped.
       github-actions, weekly), `msrv` job (`dtolnay/rust-toolchain@1.84.0`, `cargo check`),
       `ct-asm` job (`cargo xtask ct-asm`), `audit` job (`rustsec/audit-check`). Added since: nightly fuzz (each target 15 min), nightly long leakage, coverage job (lcov artifact). Still open:
       release workflow (publishing, left for the owner) and `cargo-vet`. The new jobs are not yet run on GitHub.
-- [ ] Cross-repo: switch `../tpt-crypto-rustls` adapter to
-      `verify_prehash_allow_high_s` and its RSA path to `PublicKey::verify_*`.
+- [x] Cross-repo: switch `../tpt-crypto-rustls` adapter to
+      `verify_prehash_allow_high_s` and its RSA path to `PublicKey::verify_*`. Done in the adapter
+      (its tests pass at the pinned rev); the `rsa` crate is removed from it.
 
 ---
 
@@ -1146,8 +1160,11 @@ Windows support). Honest labels: "exhaustively verified over a bounded domain" a
       leaked, but the contract was wrong. `pow` now multiplies every bit and selects with
       `ct_select_fe`. Field, curve and sig tests pass. Cost: about one extra multiplication
       per exponent bit; not benchmarked. Remaining 5 jumps: fixed-count loops (`decl`/`jne`,
-      `cmp $3072`, `addq $-1`/`jb`, `inc`/`jne`). One `testq %r14`/`jne` I have not traced
-      to source, so the item stays open.
+      `cmp $3072`, `addq $-1`/`jb`, `inc`/`jne`). **Traced (2026-12-20):** all 5 are public
+      loop control. The bit loop runs `%r12` from 63 down to 0 (`movl $63`), and the limb loop
+      runs `%r14` from 6 down to 0 (`movl $6`), indexing limbs. Secret bits are read with `btq`
+      and selected without branching. The table scan is a fixed 16×192-byte bound. The item
+      stays open because it is still report-only, not strict.
 - [ ] Optional instruction-count equality (callgrind): not started.
 - [x] `ct-asm:` evidence kind in `specs/*.spec`: `ct-asm: <pkg> <probe-target>` runs the
       strict binary scan for that target. Wired into `ct_select.spec` (ct_asm_probe) and
@@ -1224,9 +1241,17 @@ Windows support). Honest labels: "exhaustively verified over a bounded domain" a
       Rerun: 156 caught, 6 missed, all equivalent. Those are `counter >> 32` vs `<<` (equal
       below 2^32 chunks), `|` vs `^` on disjoint flag bits, `i > 0` vs `>= 0` (the value
       is unused), and `buflen > 0` vs `>= 0` (same branch as the `while` loop).
-- [ ] Triage survivors into new tests (done per survivor so far; `-hash::argon2`, `-hash::k12` done, other `-field` files open).
+      `-field` `ct.rs` and `limb.rs` (2026-12-20): first run 79 mutants, 17 missed. Added tests:
+      `from_u8` over every byte (0x80 is the case that separates `|` from `^`), `or`/`eq`
+      truth tables, `ct_select_u8` edges, `ct_select_u64` over 256 arbitrary pairs (10/20
+      satisfies the wrong formula by accident), `unwrap_or_default` on Some, and `limb`
+      tests against a `u128` reference (`adc`, `sbb`, `widening_mul`, `select`). Rerun:
+      `ct.rs` 38 caught, 0 missed (62 mutants). `limb.rs`: 2 missed, both equivalent: `|` vs `^`
+      on the two carry/borrow bits in `adc` and `sbb`, which cannot both be 1.
+- [ ] Triage survivors into new tests (done per survivor so far; `-hash::argon2`, `-hash::k12`, `-field` `ct.rs` and `limb.rs` done; `big.rs`, `extension.rs`, `field.rs` open, 682 mutants, roughly 23 hours at the ~2 min baseline, so run on a Linux host or by test-name filter).
       — 2026-11-12 attempt, not usable: `--cargo-arg=--lib` runs only the lib unit tests, which do not reach
-      `mont_mul` (its tests are in `tests/`), so every mutant reports MISSED in 0s. Do not use `--lib`.
+      `mont_mul` (its tests are in `tests/`), so every mutant reports MISSED in 0s. Do not use `--lib` for files
+      whose tests live in `tests/` (`mont_mul`, `field.rs`). It is valid for files covered by lib tests (`ct.rs`, `limb.rs`).
       A full-suite run needs `--timeout` above the ~2 min baseline. At ~2 min per mutant, `field.rs` (323 mutants)
       is many hours, so run it on a Linux host or select mutants by test-name filter.
 - [x] Gate against discarded results in tests (`let _ = ...prop_assert...`): checked
