@@ -140,3 +140,24 @@ Checksums (sha256, relative to `crates/tpt-crypto-kem/tests/kat/`):
   pk 1357824, sk 14120, ct 208 bytes.
 - Consumed by `crates/tpt-crypto-kem/tests/mceliece_kat.rs`. Those KAT tests are `#[ignore]`d
   because of their run time in a debug build.
+
+## `xwing_draft_vectors.txt` — X-Wing draft test vectors
+
+Consumed by `tests/xwing_draft_kat.rs`. The three records of the draft's
+`spec/test-vectors.json`: keygen (seed → pk), deterministic encaps (`eseed` → ct,
+ss) and decaps (ct → ss).
+
+- Source: <https://github.com/dconnolly/draft-connolly-cfrg-xwing-kem> `spec/test-vectors.json`
+  (main branch, fetched 2026-12-20; source `test-vectors.json` sha256
+  `409efe197550b22985b4a0419418a0c5f2c2b193426c55bd998399ec8d3e614d`).
+- The draft's `spec/xwing.py` is the reference used to check the expansion
+  (`shake256(seed, 96)`: `d`, `z`, `sk_X`) and the combiner. The vectors match
+  this crate bit-for-bit.
+- The draft revision is not pinned in the repository; the vectors are from the
+  repository main branch as fetched. The wire format is still a draft and may change.
+
+Checksums (sha256, relative to `crates/tpt-crypto-kem/tests/kat/`):
+
+| File | Sha256 |
+| --- | --- |
+| `xwing_draft_vectors.txt` | `6a3e4f58397139dedaabee57dbb5d9a51f94a32ba8314d39f85002bd73f6f0a8` |

@@ -15,11 +15,12 @@
 //! * Shared secret: `SHA3-256(ss_M ‖ ss_X ‖ ct_X ‖ pk_X ‖ label)`, with
 //!   `label = "\\.//^\\"`.
 //!
-//! Status: the construction follows the draft at the time of writing, which has
-//! no published test vectors this crate can check against. The tests pin the
-//! expansion and combiner against an independent Python computation, and check
-//! round-trips, tampering and malformed-input handling. Treat the wire format as
-//! unstable until the draft is final.
+//! Status: the three test vectors in the draft repository's `spec/test-vectors.json`
+//! pass bit-for-bit (`tests/xwing_draft_kat.rs`). The tests also pin the expansion
+//! and combiner against an independent Python computation, and check round-trips,
+//! tampering and malformed-input handling. The wire format is still a draft and
+//! may change; the vectors are from the repository's main branch, not a pinned
+//! revision.
 //!
 //! Decapsulation regenerates the ML-KEM key from the seed each time, so it costs
 //! about one key generation on top of the decapsulation.
