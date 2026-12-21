@@ -530,7 +530,10 @@ mod tests {
             let p = pow2(n);
             assert!(big(&shl_bits(&a.0, n)).0 == a.mul(&p).0, "shl {n}");
             assert!(a.shr(n).0 == a.divmod(&p).0 .0, "shr {n}");
-            assert!(big(&shr_bits(&shl_bits(&a.0, n), n)).0 == a.0, "round trip {n}");
+            assert!(
+                big(&shr_bits(&shl_bits(&a.0, n), n)).0 == a.0,
+                "round trip {n}"
+            );
         }
     }
 
@@ -586,8 +589,7 @@ mod tests {
             let m = (rng.next() | 3) as u128; // > 1
             let base = rng.next() as u128;
             let e = rng.next() >> 40;
-            let got = big(&[base as u64, (base >> 64) as u64])
-                .pow_mod(&big(&[e]), &from_u128(m));
+            let got = big(&[base as u64, (base >> 64) as u64]).pow_mod(&big(&[e]), &from_u128(m));
             assert_eq!(to_u128(&got), ref_pow(base, e, m));
         }
     }
@@ -618,9 +620,22 @@ mod tests {
             assert_eq!(info.s, qm1.trailing_zeros(), "2-adicity, k={k}");
             assert!(!t.is_zero() && (t.0[0] & 1) == 1, "t is odd, k={k}");
             assert!(t.mul(&pow2(info.s)).0 == qm1.0, "q-1 = 2^s * t, k={k}");
-            assert!(big(&info.tp1_over_2).mul(&Big::from_u64(2)).0 == t.add(&Big::from_u64(1)).0, "(t+1)/2, k={k}");
-            assert!(big(&info.q_minus_2).add(&Big::from_u64(2)).0 == q.0, "q-2, k={k}");
-            assert!(big(&info.half).mul(&Big::from_u64(2)).add(&Big::from_u64(1)).0 == q.0, "(q-1)/2, k={k}");
+            assert!(
+                big(&info.tp1_over_2).mul(&Big::from_u64(2)).0 == t.add(&Big::from_u64(1)).0,
+                "(t+1)/2, k={k}"
+            );
+            assert!(
+                big(&info.q_minus_2).add(&Big::from_u64(2)).0 == q.0,
+                "q-2, k={k}"
+            );
+            assert!(
+                big(&info.half)
+                    .mul(&Big::from_u64(2))
+                    .add(&Big::from_u64(1))
+                    .0
+                    == q.0,
+                "(q-1)/2, k={k}"
+            );
         }
     }
 
@@ -755,10 +770,17 @@ mod tests {
         use crate::ct::CtEq;
         use crate::field::Field;
         use crate::params::{P256Base, P256BaseParams};
-        let half = big(&P256BaseParams::MODULUS).dec().divmod(&Big::from_u64(2)).0.to_vec();
+        let half = big(&P256BaseParams::MODULUS)
+            .dec()
+            .divmod(&Big::from_u64(2))
+            .0
+            .to_vec();
         let minus_one = P256Base::one().neg();
         let two = P256Base::enumerate(2);
-        assert!(two.pow_vartime(&half).ct_eq(&P256Base::one()).into_bool(), "2 is a residue");
+        assert!(
+            two.pow_vartime(&half).ct_eq(&P256Base::one()).into_bool(),
+            "2 is a residue"
+        );
         let z: P256Base = find_nonresidue_field(&half);
         assert!(z.pow_vartime(&half).ct_eq(&minus_one).into_bool());
         assert!(z != two);
@@ -777,10 +799,17 @@ mod tests {
         use crate::field::Field;
         use crate::params::{Bls12381Fp, Bls12381FpParams};
         // Euler's criterion: z is a non-residue iff z^((p-1)/2) == -1.
-        let half = big(&Bls12381FpParams::MODULUS).dec().divmod(&Big::from_u64(2)).0.to_vec();
+        let half = big(&Bls12381FpParams::MODULUS)
+            .dec()
+            .divmod(&Big::from_u64(2))
+            .0
+            .to_vec();
         let minus_one = Bls12381Fp::one().neg();
         let z: Bls12381Fp = find_nonresidue_field(&half);
-        assert!(z.pow_vartime(&half).ct_eq(&minus_one).into_bool(), "z is a non-residue");
+        assert!(
+            z.pow_vartime(&half).ct_eq(&minus_one).into_bool(),
+            "z is a non-residue"
+        );
         for k in 2u64.. {
             let c = Bls12381Fp::enumerate(k);
             if !c.is_zero().into_bool() && c.pow_vartime(&half).ct_eq(&minus_one).into_bool() {

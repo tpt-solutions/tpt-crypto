@@ -11,7 +11,10 @@ fn neg_operator_negates() {
         let x = P256Base::from_u64(v);
         let n = -x;
         assert!(x.add(&n).is_zero().into_bool(), "x + (-x) == 0 for {v}");
-        assert!(n.ct_eq(&x.neg()).into_bool(), "operator agrees with method for {v}");
+        assert!(
+            n.ct_eq(&x.neg()).into_bool(),
+            "operator agrees with method for {v}"
+        );
         assert!((-n).ct_eq(&x).into_bool(), "-(-x) == x for {v}");
     }
     let z = -P256Base::zero();
@@ -36,7 +39,10 @@ fn from_bytes_rejects_nonzero_bytes_above_the_modulus_window() {
     // encoding lie outside the window and must be zero.
     let x = P256Base::from_u64(5);
     let bytes = x.to_bytes();
-    assert!(P256Base::from_bytes(&bytes).is_some().into_bool(), "canonical encoding");
+    assert!(
+        P256Base::from_bytes(&bytes).is_some().into_bool(),
+        "canonical encoding"
+    );
 
     let mut one_high = bytes;
     one_high[0] = 1;
@@ -61,15 +67,29 @@ fn field_trait_arithmetic_matches_the_values() {
     // methods. Check each against a known value, not just against the inherent one.
     let a = P256Base::from_u64(1_234_567);
     let b = P256Base::from_u64(7_654_321);
-    assert!(Field::add(&a, &b) == P256Base::from_u64(8_888_888), "Field::add");
-    assert!(Field::sub(&b, &a) == P256Base::from_u64(6_419_754), "Field::sub");
-    assert!(Field::mul(&a, &b) == a.mul(&b), "Field::mul agrees with the method");
+    assert!(
+        Field::add(&a, &b) == P256Base::from_u64(8_888_888),
+        "Field::add"
+    );
+    assert!(
+        Field::sub(&b, &a) == P256Base::from_u64(6_419_754),
+        "Field::sub"
+    );
+    assert!(
+        Field::mul(&a, &b) == a.mul(&b),
+        "Field::mul agrees with the method"
+    );
     assert!(
         Field::mul(&a, &b) == P256Base::from_u64(1_234_567).mul(&P256Base::from_u64(7_654_321)),
         "Field::mul value"
     );
-    assert!(<P256Base as Field>::zero().is_zero().into_bool(), "Field::zero is zero");
-    assert!(!<P256Base as Field>::zero().ct_eq(&P256Base::one()).into_bool());
+    assert!(
+        <P256Base as Field>::zero().is_zero().into_bool(),
+        "Field::zero is zero"
+    );
+    assert!(!<P256Base as Field>::zero()
+        .ct_eq(&P256Base::one())
+        .into_bool());
 }
 
 #[test]

@@ -154,7 +154,10 @@ fn fp2_enumerate_is_injective_and_outside_fp() {
     let mut seen: Vec<Fp2> = Vec::new();
     for n in 2..40u64 {
         let e = <Fp2 as Field>::enumerate(n);
-        assert!(!e.c1().is_zero().into_bool(), "c1 != 0 so the element is outside Fp");
+        assert!(
+            !e.c1().is_zero().into_bool(),
+            "c1 != 0 so the element is outside Fp"
+        );
         for s in &seen {
             assert!(!eq(&e, s), "enumerate is injective at n={n}");
         }
@@ -210,12 +213,18 @@ fn fp6_mul_by_v_and_v_cubed() {
     let mut r = Rng(0x6002);
     for _ in 0..10 {
         let x = fp6(&mut r);
-        assert!(eq(&x.mul_by_v(), &x.mul(&v)), "mul_by_v == multiplication by v");
+        assert!(
+            eq(&x.mul_by_v(), &x.mul(&v)),
+            "mul_by_v == multiplication by v"
+        );
     }
     // v^3 = xi = 1 + u, so v^3 has constant term 1 + u and no other term.
     let v3 = v.mul(&v).mul(&v);
     let xi = Fp2::new(F::one(), F::one());
-    assert!(eq(&v3, &Fp6::new(xi, Fp2::zero(), Fp2::zero())), "v^3 == xi");
+    assert!(
+        eq(&v3, &Fp6::new(xi, Fp2::zero(), Fp2::zero())),
+        "v^3 == xi"
+    );
 }
 
 #[test]
@@ -236,7 +245,10 @@ fn fp6_pow_enumerate_and_select() {
     assert!(eq(&x.pow_vartime(&[0]), &Fp6::one()));
     assert!(eq(&x.pow_vartime(&[1]), &x));
     assert!(eq(&x.pow_vartime(&[4]), &x.mul(&x).mul(&x).mul(&x)));
-    assert!(eq(&Fp6::from_u64(7), &Fp6::new(Fp2::from_u64(7), Fp2::zero(), Fp2::zero())));
+    assert!(eq(
+        &Fp6::from_u64(7),
+        &Fp6::new(Fp2::from_u64(7), Fp2::zero(), Fp2::zero())
+    ));
     let mut seen: Vec<Fp6> = Vec::new();
     for n in 2..25u64 {
         let e = <Fp6 as Field>::enumerate(n);
@@ -281,7 +293,10 @@ fn fp12_accessors_and_identities() {
     assert!(!Fp12::one().is_zero().into_bool());
     assert!(Fp12::zero().is_zero().into_bool());
     assert!(!eq(&Fp12::one(), &Fp12::zero()));
-    assert!(eq(&Fp12::from_u64(3), &Fp12::new(Fp6::from_u64(3), Fp6::zero())));
+    assert!(eq(
+        &Fp12::from_u64(3),
+        &Fp12::new(Fp6::from_u64(3), Fp6::zero())
+    ));
 }
 
 #[test]
@@ -322,7 +337,10 @@ fn fp12_pow_enumerate_and_select() {
     let x = fp12(&mut r);
     assert!(eq(&x.pow_vartime(&[0]), &Fp12::one()));
     assert!(eq(&x.pow_vartime(&[1]), &x));
-    assert!(eq(&x.pow_vartime(&[6]), &x.mul(&x).mul(&x).mul(&x).mul(&x).mul(&x)));
+    assert!(eq(
+        &x.pow_vartime(&[6]),
+        &x.mul(&x).mul(&x).mul(&x).mul(&x).mul(&x)
+    ));
     let mut seen: Vec<Fp12> = Vec::new();
     for n in 2..20u64 {
         let e = <Fp12 as Field>::enumerate(n);
@@ -372,7 +390,10 @@ fn fp2_encoding_round_trips_and_has_fixed_length() {
         assert!(eq(&Fp2::from_bytes(&bytes).unwrap(), &x), "round trip");
     }
     let bytes = Fp2::one().to_bytes();
-    assert!(Fp2::from_bytes(&bytes[..2 * bl - 1]).is_none().into_bool(), "short input");
+    assert!(
+        Fp2::from_bytes(&bytes[..2 * bl - 1]).is_none().into_bool(),
+        "short input"
+    );
     let mut long = bytes.clone();
     long.push(0);
     assert!(Fp2::from_bytes(&long).is_none().into_bool(), "long input");
@@ -384,10 +405,16 @@ fn fp2_encoding_rejects_non_canonical_coefficients() {
     let x = Fp2::new(F::from_u64(5), F::from_u64(9));
     let mut bad_c0 = x.to_bytes();
     bad_c0[..bl].copy_from_slice(&non_canonical_coeff());
-    assert!(Fp2::from_bytes(&bad_c0).is_none().into_bool(), "non-canonical c0");
+    assert!(
+        Fp2::from_bytes(&bad_c0).is_none().into_bool(),
+        "non-canonical c0"
+    );
     let mut bad_c1 = x.to_bytes();
     bad_c1[bl..].copy_from_slice(&non_canonical_coeff());
-    assert!(Fp2::from_bytes(&bad_c1).is_none().into_bool(), "non-canonical c1");
+    assert!(
+        Fp2::from_bytes(&bad_c1).is_none().into_bool(),
+        "non-canonical c1"
+    );
 }
 
 #[test]
@@ -411,7 +438,10 @@ fn fp6_encoding_round_trips_and_rejects_bad_input() {
         let mut bad = bytes.clone();
         let start = block * bl;
         bad[start..start + coeff_len()].copy_from_slice(&non_canonical_coeff());
-        assert!(Fp6::from_bytes(&bad).is_none().into_bool(), "non-canonical block {block}");
+        assert!(
+            Fp6::from_bytes(&bad).is_none().into_bool(),
+            "non-canonical block {block}"
+        );
     }
 }
 
@@ -435,6 +465,9 @@ fn fp12_encoding_round_trips_and_rejects_bad_input() {
         let mut bad = bytes.clone();
         let start = block * bl;
         bad[start..start + coeff_len()].copy_from_slice(&non_canonical_coeff());
-        assert!(Fp12::from_bytes(&bad).is_none().into_bool(), "non-canonical half {block}");
+        assert!(
+            Fp12::from_bytes(&bad).is_none().into_bool(),
+            "non-canonical half {block}"
+        );
     }
 }
