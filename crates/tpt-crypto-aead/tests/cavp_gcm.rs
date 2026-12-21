@@ -62,7 +62,10 @@ fn cavp_gcm_sampled_vectors() {
     let mut decrypt_checked = 0usize;
     let mut failures = Vec::new();
 
-    for line in VECTORS.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()) {
+    for line in VECTORS
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+    {
         let sections: Vec<&str> = line.split('|').map(str::trim).collect();
         assert_eq!(sections.len(), 3, "malformed record: {line}");
 
@@ -117,7 +120,9 @@ fn cavp_gcm_sampled_vectors() {
                             failures.push(format!("{label}: buffer changed on rejected tag"));
                         }
                     }
-                    (want, other) => failures.push(format!("{label}: expected {want}, got {other:?}")),
+                    (want, other) => {
+                        failures.push(format!("{label}: expected {want}, got {other:?}"))
+                    }
                 }
                 decrypt_checked += 1;
             }
@@ -125,7 +130,10 @@ fn cavp_gcm_sampled_vectors() {
         }
     }
 
-    assert!(encrypt_checked > 0 && decrypt_checked > 0, "no vectors were read");
+    assert!(
+        encrypt_checked > 0 && decrypt_checked > 0,
+        "no vectors were read"
+    );
     assert!(
         failures.is_empty(),
         "{} CAVP GCM records failed (of {} encrypt, {} decrypt):\n{}",

@@ -116,12 +116,24 @@ impl Aes192Gcm {
 
     /// Seal `buf` in place with an IV of any non-empty length and a `tag.len()`-byte
     /// tag (4 to 16 bytes), per SP 800-38D.
-    pub fn seal_detached_var(&self, iv: &[u8], aad: &[u8], buf: &mut [u8], tag: &mut [u8]) -> Result<()> {
+    pub fn seal_detached_var(
+        &self,
+        iv: &[u8],
+        aad: &[u8],
+        buf: &mut [u8],
+        tag: &mut [u8],
+    ) -> Result<()> {
         seal_var(&self.0, iv, aad, buf, tag)
     }
 
     /// Open `buf` in place, verifying a `tag.len()`-byte tag first.
-    pub fn open_detached_var(&self, iv: &[u8], aad: &[u8], buf: &mut [u8], tag: &[u8]) -> Result<()> {
+    pub fn open_detached_var(
+        &self,
+        iv: &[u8],
+        aad: &[u8],
+        buf: &mut [u8],
+        tag: &[u8],
+    ) -> Result<()> {
         open_var(&self.0, iv, aad, buf, tag)
     }
 }
@@ -277,12 +289,24 @@ fn open_var(cipher: &Aes, iv: &[u8], aad: &[u8], buf: &mut [u8], tag: &[u8]) -> 
 impl Aes128Gcm {
     /// Seal `buf` in place with an IV of any non-empty length and a `tag.len()`-byte
     /// tag (4 to 16 bytes), per SP 800-38D.
-    pub fn seal_detached_var(&self, iv: &[u8], aad: &[u8], buf: &mut [u8], tag: &mut [u8]) -> Result<()> {
+    pub fn seal_detached_var(
+        &self,
+        iv: &[u8],
+        aad: &[u8],
+        buf: &mut [u8],
+        tag: &mut [u8],
+    ) -> Result<()> {
         seal_var(&self.0, iv, aad, buf, tag)
     }
 
     /// Open `buf` in place, verifying a `tag.len()`-byte tag first.
-    pub fn open_detached_var(&self, iv: &[u8], aad: &[u8], buf: &mut [u8], tag: &[u8]) -> Result<()> {
+    pub fn open_detached_var(
+        &self,
+        iv: &[u8],
+        aad: &[u8],
+        buf: &mut [u8],
+        tag: &[u8],
+    ) -> Result<()> {
         open_var(&self.0, iv, aad, buf, tag)
     }
 }
@@ -290,12 +314,24 @@ impl Aes128Gcm {
 impl Aes256Gcm {
     /// Seal `buf` in place with an IV of any non-empty length and a `tag.len()`-byte
     /// tag (4 to 16 bytes), per SP 800-38D.
-    pub fn seal_detached_var(&self, iv: &[u8], aad: &[u8], buf: &mut [u8], tag: &mut [u8]) -> Result<()> {
+    pub fn seal_detached_var(
+        &self,
+        iv: &[u8],
+        aad: &[u8],
+        buf: &mut [u8],
+        tag: &mut [u8],
+    ) -> Result<()> {
         seal_var(&self.0, iv, aad, buf, tag)
     }
 
     /// Open `buf` in place, verifying a `tag.len()`-byte tag first.
-    pub fn open_detached_var(&self, iv: &[u8], aad: &[u8], buf: &mut [u8], tag: &[u8]) -> Result<()> {
+    pub fn open_detached_var(
+        &self,
+        iv: &[u8],
+        aad: &[u8],
+        buf: &mut [u8],
+        tag: &[u8],
+    ) -> Result<()> {
         open_var(&self.0, iv, aad, buf, tag)
     }
 }

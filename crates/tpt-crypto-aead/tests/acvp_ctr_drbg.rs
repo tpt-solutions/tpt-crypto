@@ -31,12 +31,16 @@ fn acvp_ctr_drbg_aft_vectors() {
     let mut checked = 0usize;
     let mut failures = Vec::new();
 
-    for line in VECTORS.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()) {
+    for line in VECTORS
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+    {
         let sections: Vec<&str> = line.split('|').map(str::trim).collect();
         assert_eq!(sections.len(), 4, "malformed record: {line}");
 
         let head: Vec<&str> = sections[0].split_whitespace().collect();
-        let (tg, tc, key_bits, df, pr) = (head[0], head[1], head[2], head[3] == "1", head[4] == "1");
+        let (tg, tc, key_bits, df, pr) =
+            (head[0], head[1], head[2], head[3] == "1", head[4] == "1");
         let key_size = match key_bits {
             "128" => KeySize::Aes128,
             "192" => KeySize::Aes192,
