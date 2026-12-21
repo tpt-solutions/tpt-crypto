@@ -8,10 +8,8 @@ edition = "2021"
 rust-version = "1.84"
 license = "MIT OR Apache-2.0"
 authors = ["TPT Solutions"]
-homepage = "https://github.com/tpt-solutions/tpt-crypto"
 repository = "https://github.com/tpt-solutions/tpt-crypto"
 version = "0.1.0"
-description = "High-assurance, constant-time cryptographic substrate (pure Rust, no_std-first)."
 
 [workspace.dependencies]
 tpt-crypto-core = { version = "0.1.0", path = "crates/tpt-crypto-core", default-features = false }

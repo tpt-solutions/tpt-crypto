@@ -7,7 +7,6 @@ license.workspace = true
 description = "Constant-time prime-field and extension-tower arithmetic (pure Rust, no_std)."
 readme = "README.md"
 authors.workspace = true
-homepage.workspace = true
 repository.workspace = true
 documentation = "https://docs.rs/tpt-crypto-field"
 keywords = ["crypto", "finite-field", "montgomery", "bls12-381", "no-std"]

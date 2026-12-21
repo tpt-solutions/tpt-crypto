@@ -5,7 +5,6 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
-homepage.workspace = true
 repository.workspace = true
 description = "Constant-time AEAD: AES-GCM, ChaCha20-Poly1305, XChaCha20-Poly1305, AES-GCM-SIV, and AES-256 CTR-DRBG. no_std, pure Rust."
 readme = "README.md"

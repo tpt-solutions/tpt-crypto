@@ -8,7 +8,6 @@ authors.workspace = true
 description = "Facade crate: feature-gated re-exports of all tpt-crypto primitives."
 readme = "README.md"
 repository.workspace = true
-homepage.workspace = true
 documentation = "https://docs.rs/tpt-crypto"
 keywords = ["cryptography", "no-std", "constant-time", "post-quantum", "facade"]
 categories = ["cryptography", "no-std"]
@@ -79,6 +78,12 @@ full = ["classical", "pq", "bls", "zk", "mpc"]
 
 [lints.clippy]
 all = "warn"
+
+# The facade's optional sub-crates are only used when their feature is on, and
+# cargo's unused_dependencies check only sees the current feature set, so it
+# flags every disabled feature. Checked per feature with `--features full`.
+[lints.cargo]
+unused_dependencies = "allow"
 
 [package.metadata.docs.rs]
 all-features = true

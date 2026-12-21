@@ -8,7 +8,6 @@ description = "Constant-time elliptic-curve arithmetic: Ed25519, X25519, P-256, 
 readme = "README.md"
 repository.workspace = true
 authors.workspace = true
-homepage.workspace = true
 documentation = "https://docs.rs/tpt-crypto-curve"
 keywords = ["crypto", "ecc", "ed25519", "x25519", "no-std"]
 categories = ["cryptography", "no-std"]

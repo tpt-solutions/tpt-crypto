@@ -8,7 +8,6 @@ authors.workspace = true
 description = "WebAssembly bindings for the tpt-crypto easy API (wasm-bindgen): hashing, AEAD, Ed25519, HKDF."
 readme = "README.md"
 repository.workspace = true
-homepage.workspace = true
 documentation = "https://docs.rs/tpt-crypto-wasm"
 keywords = ["cryptography", "wasm", "aead", "signature"]
 categories = ["cryptography", "wasm"]

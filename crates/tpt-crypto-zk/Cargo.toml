@@ -7,7 +7,6 @@ license.workspace = true
 authors.workspace = true
 description = "Zero-knowledge proofs over Ed25519: Pedersen commitments, inner-product arguments, Bulletproofs range proofs, and a PLONK verifier (no_std + alloc)."
 repository.workspace = true
-homepage.workspace = true
 documentation = "https://docs.rs/tpt-crypto-zk"
 readme = "README.md"
 keywords = ["cryptography", "zero-knowledge", "bulletproofs", "plonk", "no-std"]

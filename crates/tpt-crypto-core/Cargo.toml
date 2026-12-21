@@ -8,7 +8,6 @@ authors.workspace = true
 description = "Shared traits, error types, and secret-handling wrappers for the tpt-crypto constant-time substrate."
 readme = "README.md"
 repository.workspace = true
-homepage.workspace = true
 documentation = "https://docs.rs/tpt-crypto-core"
 keywords = ["cryptography", "no-std", "constant-time", "secret", "crypto"]
 categories = ["cryptography", "no-std"]

@@ -5,7 +5,6 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
-homepage.workspace = true
 repository.workspace = true
 description = "Secure multi-party computation: additive secret sharing, Beaver triples, and oblivious transfer (Chou-Orlandi base OT, IKNP extension). Constant-time, no_std, pure Rust."
 readme = "README.md"

@@ -1010,7 +1010,6 @@ dependencies = [
  "hex",
  "proptest",
  "tpt-crypto-core",
- "tpt-crypto-ct",
 ]
 
 [[package]]

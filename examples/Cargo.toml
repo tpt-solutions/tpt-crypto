@@ -13,3 +13,6 @@ tpt-crypto = { path = "../crates/tpt-crypto", default-features = false, features
 
 [dev-dependencies]
 proptest = "1"
+
+[lints]
+workspace = true
