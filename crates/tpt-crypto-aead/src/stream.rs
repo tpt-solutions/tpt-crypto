@@ -217,6 +217,27 @@ mod tests {
     }
 
     #[test]
+    fn default_chunk_size_is_64_kib() {
+        assert_eq!(DEFAULT_CHUNK_SIZE, 64 * 1024);
+        assert_eq!(DEFAULT_CHUNK_SIZE, 65_536);
+    }
+
+    #[test]
+    fn chunk_size_upper_bound_is_inclusive() {
+        // u32::MAX itself is accepted; an empty plaintext keeps the output tiny.
+        let sealed = seal(&KEY, b"", b"", u32::MAX as usize).unwrap();
+        assert_eq!(sealed.len(), TAG_LEN);
+        assert_eq!(open(&KEY, &sealed, b"", u32::MAX as usize).unwrap(), b"");
+        // One above the bound is rejected (only representable where usize > 32 bits).
+        if usize::BITS > 32 {
+            assert_eq!(
+                seal(&KEY, b"", b"", (u32::MAX as u64 + 1) as usize).unwrap_err(),
+                Error::InvalidLength
+            );
+        }
+    }
+
+    #[test]
     fn invalid_chunk_sizes_and_short_input() {
         assert_eq!(seal(&KEY, b"x", b"", 0).unwrap_err(), Error::InvalidLength);
         assert_eq!(
