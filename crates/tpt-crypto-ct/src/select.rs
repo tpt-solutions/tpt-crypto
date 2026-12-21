@@ -19,6 +19,10 @@ use crate::cmp::CtEq;
 ///
 /// `CtSelect::ct_select(cond, a, b)` must return `a` when `cond` is true and
 /// `b` otherwise, using only data-flow operations.
+///
+/// Note: `tpt_crypto_field::Field::ct_select(a, b, c)` uses the opposite argument
+/// order for its choice (`c == 1` returns `b`). Both conventions are kept
+/// deliberately; check the trait you call.
 pub trait CtSelect {
     /// Return `a` if `cond` is [`Choice::TRUE`], else `b`.
     fn ct_select(cond: Choice, a: Self, b: Self) -> Self;
