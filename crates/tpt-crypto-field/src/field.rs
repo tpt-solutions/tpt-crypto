@@ -656,6 +656,9 @@ pub trait Field: Copy + Clone + Default + PartialEq + fmt::Debug + Send + Sync +
         Self::from_u64(n)
     }
     /// Constant-time selection between two field elements. If `c == 1` returns `b`.
+    ///
+    /// This is the opposite of `tpt_crypto_ct::CtSelect::ct_select`, which returns `a` when
+    /// its condition is true. Both conventions are kept deliberately.
     fn ct_select(a: &Self, b: &Self, c: Choice) -> Self;
     /// Constant-time zero test.
     fn is_zero(&self) -> Choice;
