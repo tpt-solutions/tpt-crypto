@@ -4,7 +4,7 @@
 //! value-level test, because the value is read back through `to_integer`, which
 //! does not use that accessor. These tests tie the limbs to the element's value.
 
-use tpt_crypto_field::{Bls12381Fp, Field, P256Base, MAX_LIMBS};
+use tpt_crypto_field::{Bls12381Fp, P256Base, MAX_LIMBS};
 
 #[test]
 fn montgomery_limbs_are_not_constant_for_nonzero_elements() {
