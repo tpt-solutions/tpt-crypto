@@ -3,7 +3,7 @@
 //! and the high-byte check in `from_bytes`.
 
 use tpt_crypto_ct::{Choice as CtChoice, CtSelect};
-use tpt_crypto_field::{Bls12381Fp, CtEq, Field, P256Base};
+use tpt_crypto_field::{Bls12381Fp, CtEq, Field, P256Base, MAX_LIMBS};
 
 #[test]
 fn neg_operator_negates() {
@@ -53,4 +53,34 @@ fn from_bytes_rejects_nonzero_bytes_above_the_modulus_window() {
         P256Base::from_bytes(&two_high).is_none().into_bool(),
         "two cancelling high bytes are rejected"
     );
+}
+
+#[test]
+fn field_trait_arithmetic_matches_the_values() {
+    // `Field::add`, `sub`, `mul` and `zero` are separate impls from the inherent
+    // methods. Check each against a known value, not just against the inherent one.
+    let a = P256Base::from_u64(1_234_567);
+    let b = P256Base::from_u64(7_654_321);
+    assert!(Field::add(&a, &b) == P256Base::from_u64(8_888_888), "Field::add");
+    assert!(Field::sub(&b, &a) == P256Base::from_u64(6_419_754), "Field::sub");
+    assert!(Field::mul(&a, &b) == a.mul(&b), "Field::mul agrees with the method");
+    assert!(
+        Field::mul(&a, &b) == P256Base::from_u64(1_234_567).mul(&P256Base::from_u64(7_654_321)),
+        "Field::mul value"
+    );
+    assert!(<P256Base as Field>::zero().is_zero().into_bool(), "Field::zero is zero");
+    assert!(!<P256Base as Field>::zero().ct_eq(&P256Base::one()).into_bool());
+}
+
+#[test]
+fn debug_and_display_print_the_integer_in_hex() {
+    let x = P256Base::from_u64(0xABCD);
+    // One 16-digit group per limb, most significant first.
+    let want = format!(
+        "FieldElement(0x{}{:016x})",
+        "0000000000000000".repeat(MAX_LIMBS - 1),
+        0xABCDu64
+    );
+    assert_eq!(format!("{:?}", x), want, "Debug");
+    assert_eq!(format!("{}", x), want, "Display matches Debug");
 }
