@@ -200,6 +200,24 @@ mod tests {
     }
 
     #[test]
+    fn bulletproofs_range_facade_round_trip() {
+        // The batched API in `tpt_crypto::bulletproofs`: `prove_range` takes all
+        // values at once and returns the commitments with the proof. (The spec §4
+        // single-value form is not implemented as written.)
+        use tpt_crypto::bulletproofs::{prove_range, verify_range, Ed25519Scalar, SeedExpander};
+
+        let values = [42u64, 7];
+        let mut rng = SeedExpander::new(&[0x77u8; 32]);
+        let blindings: Vec<Ed25519Scalar> = (0..values.len()).map(|_| rng.next_scalar()).collect();
+        let (proof, commitments) = prove_range(&values, &blindings, 8, &mut rng);
+        verify_range(&commitments, &proof, 8).expect("honest range proof verifies");
+
+        // Swapping the commitments must break the proof.
+        let swapped = [commitments[1], commitments[0]];
+        assert!(verify_range(&swapped, &proof, 8).is_err());
+    }
+
+    #[test]
     fn ring_subset_facade_round_trip() {
         use tpt_crypto::aead::{Aead, Aes128Gcm, Nonce};
         use tpt_crypto::hash::sha2::sha256;

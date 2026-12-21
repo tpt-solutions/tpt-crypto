@@ -267,6 +267,11 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo xtask leakage
+      # ML-KEM-768 decapsulation accept-vs-reject timing (ignored test, nightly only:
+      # wall-clock timing on shared runners is noisy, so it is not gated per push).
+      - run: cargo test --release -p tpt-crypto-kem --test leakage_decaps -- --ignored --nocapture
+        env:
+          TPT_LEAKAGE_SAMPLES: "200000"
 
   coverage:
     # Line and region coverage with cargo-llvm-cov, uploaded as an artifact.

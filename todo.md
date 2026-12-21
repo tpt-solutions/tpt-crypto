@@ -231,8 +231,9 @@ variant (feature-gated re-exports instead of steps 3–6).
 - [x] BUG: `Fp2/Fp6/Fp12::sqrt` (`extension.rs`) infinite-loops —
       **FIXED:** each tower now hardcodes a genuine non-residue (`1+u` for Fp2,
       `v` for Fp6, `w` for Fp12) and calls `tonelli_shanks_field` directly;
-      `find_nonresidue_field` is dead code. The `-curve` h2c carries its own
-      dedicated Fp2 sqrt (eprint 2012/685 Alg 9) regardless.
+      `find_nonresidue_field` is no longer on the tower sqrt path; it is used only by
+      two tests in `big.rs`. The `-curve` h2c carries its own dedicated Fp2 sqrt
+      (eprint 2012/685 Alg 9) regardless.
       **ROOT-CAUSE FIXED (2026-10-01):** the tower sqrt returned `None` for
       every non-trivial QR — `Big::shr_bits` shifted bits in from the *lower*
       limb (wrong direction) so `tower_info`'s `T`/`(T+1)/2` exponents were
@@ -809,7 +810,9 @@ variant (feature-gated re-exports instead of steps 3–6).
 7. [x] `examples/`: `examples/src/lib.rs` has compiled+tested doctests +
    unit tests for the §4 secret-handling, ML-KEM, ML-DSA, BLS-aggregate, and
    ring-subset snippets (via the facade; the examples crate enables
-   `pq,classical,bls`). Bulletproofs snippet pending that impl.
+   `pq,classical,bls,zk`). Bulletproofs: `bulletproofs_range_facade_round_trip`
+   (2026-12-22) uses the batched API (`prove_range(values, blindings, n, rng)`),
+   not the spec §4 single-value form, which is not implemented as written.
 8. [x] Update `tpt-rust-map/registry.toml` status
    — all `tpt-crypto-*` entries present with `status = "git"` (incl. the new
    `-sig` entry).
@@ -1169,7 +1172,10 @@ Windows support). Honest labels: "exhaustively verified over a bounded domain" a
       (not yet traced to its source line). The `jo` guards are on coefficient arithmetic and are never
       taken for in-range values. The `test`/`cmpb` groups I traced do not compare a secret coefficient. I
       have not checked every `je` after `cmpq`, though the ones I sampled are loop control. The `ja`/`je` rise in
-      the no-overflow build is still not explained.
+      the no-overflow build (2026-12-22): the 16 `ja`/`je` jumps that compare a register or memory operand
+      (not an immediate) are loop counters, slice and length checks, Keccak/`Result` dispatch, and a
+      `std::io` OS-error path inlined into the probe. None compares a secret coefficient. The rise is
+      compiler restructuring of public-bounded loops and checks, not new branches on secret data.
       **Dynamic check (2026-12-22):** `crates/tpt-crypto-kem/tests/leakage_decaps.rs` is a dudect-style
       Welch test on ML-KEM-768 decapsulation, with the accept path (valid ciphertext) against the implicit-
       rejection path (one flipped byte). It is `#[ignore]`d and run in release mode. Results on this
