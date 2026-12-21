@@ -671,7 +671,7 @@ variant (feature-gated re-exports instead of steps 3–6).
       `src/pedersen_bls.rs` (RFC 9380 generators, homomorphism / hiding / round-trip tests,
       and a generator regression pin).
       Remaining gap: none recorded.
-- [~] Inner-product argument; Bulletproofs range proofs — single + aggregated,
+- [x] Inner-product argument; Bulletproofs range proofs — single + aggregated,
       ranges up to `2^64` (`prove_range`, `verify_range` per spec API)
       — `src/ipa.rs` + `src/bulletproofs.rs` (`prove_range`/`verify_range`,
       `range_proof_{to,from}_bytes`); `verify_range` is exercised and green.
@@ -740,7 +740,8 @@ variant (feature-gated re-exports instead of steps 3–6).
       vectors exist for this construction** (built directly on `-curve`/
       `-field`), so these are regression vectors, documented as such in
       PROVENANCE; soundness properties are covered by `tests/range_proof.rs`.
-      PLONK fixtures still pending (blocked on the verifier, below).
+      PLONK fixtures exist: the `[plonk]` section of `crates/tpt-crypto-zk/tests/kat/VECTORS.txt`
+      (reconciled 2026-12-22).
 - [x] proptest: honest `prove_range` always verifies; out-of-range value →
       prove fails; tampered proof → verify fails
       — `tests/range_proof.rs`: completeness (incl. after a serialization round

@@ -28,7 +28,7 @@ against an independent reference implementation while wiring up the tests.
 
 # HMAC-DRBG KAT vectors — PROVENANCE
 
-## `hmac_drbg_acvp.txt` — NIST ACVP (SP 800-90A), VERIFIED
+## `hmac_drbg_acvp.txt` — NIST ACVP (SP 800-90A), 16-record extract (SUPERSEDED)
 
 - Source: <https://github.com/usnistgov/ACVP-Server>
   `gen-val/json-files/hmacDRBG-SP800-90Ar1` (prompt + expectedResults),
@@ -47,11 +47,12 @@ against an independent reference implementation while wiring up the tests.
 changes — the first CAVP-grade cross-check of `HmacDrbg` (the crate's
 previous `tests/drbg.rs` only pinned behavioural properties).
 
-Checksums (sha256, relative to `crates/tpt-crypto-hash/tests/kat/`):
+Checksums (sha256, relative to `crates/tpt-crypto-hash/tests/kat/`): the 16-record
+extract below is superseded by the full corpus; its checksum row was removed (2026-12-22).
+See the next section for the current `hmac_drbg_acvp.txt`.
 
 | File | Sha256 |
 | --- | --- |
-| `hmac_drbg_acvp.txt` | `8483d6d501d7e1ef4b287cdb463069abe1764e1e3f5eec485f6e732082f73d74` |
 
 ## Argon2id — RFC 9106 §5.3 (inline in `src/argon2.rs`)
 
