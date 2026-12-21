@@ -6,7 +6,7 @@
 //! All streaming state machines here are fixed-trace: the compression and
 //! permutation routines never branch or index on secret data, so hashing is
 //! constant-time by construction. MAC verification is performed with the
-//! `ct_eq` / `ct_select` primitives from `tpt-crypto-ct`.
+//! a fixed-length constant-time byte comparison (see `mac::Hmac::verify`).
 //!
 //! # Streaming API
 //!
