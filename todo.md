@@ -316,8 +316,8 @@ variant (feature-gated re-exports instead of steps 3–6).
       `expand_message_xmd` (SHA-256 short + oversize DST, SHA-512) and every
       suite's `P` for `msg ∈ {"", "abc", "abcdef0123456789"}`; G1/G2 also
       on-curve + torsion-free.
-      NOTE: the field crate's `Fp2/Fp6/Fp12::sqrt` infinite-loops — separate bug,
-      not on the h2c path any more.
+      NOTE: the field crate's tower `sqrt` infinite loop was fixed (see the `-field`
+      BUG entry); the h2c path uses its own Fp2 sqrt regardless.
 - [~] KATs: RFC 8032 (Ed25519), RFC 7748 (X25519), NIST CAVP ECDH (P-256/384),
       draft-irtf-cfrg BLS12-381 vectors, RFC 9380 h2c vectors
       — Ed25519/X25519 done (`tests/kat.rs`); P-256/P-384 ECDH via RFC 5903
@@ -1150,6 +1150,33 @@ Windows support). Honest labels: "exhaustively verified over a bounded domain" a
       on 1088-byte ciphertexts and 32-byte secrets). Its 8 jumps all test public lengths (minimum length, threshold checks,
       loop bounds, a length bit). The comparison accumulates with `pxor`/`por`/`orb`, sets its flag with `sete`, and
       selects with `pcmpgtb`/`pand`/`pandn`/`por`: no branch on secret data. Registered as report-only in `xtask`.
+      **Source audit (2026-12-21), decapsulation path:** `decapsulate` branches only on the public
+      ciphertext length. `kpke_decrypt`, `kpke_encrypt` and `decode_poly_vec_12` return errors only on public
+      lengths. `freeze`, `compress`, `decompress`, `poly_frommsg`, `poly_tomsg` and `cbd` have no
+      data-dependent `if`/`match`. Their only branches are public loop counters. `pack_bits` branches on
+      a public bit counter. The NTT, basemul and add/sub loops are public-bounded. Under
+      `overflow-checks = true`, the `jo` jumps are overflow guards on secret-derived arithmetic. Their
+      outcome is never taken for in-range coefficients, but they are still conditional jumps on
+      secret-derived flags. **Experiment:** with `CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=false` all `jo`
+      jumps disappear, but `ja`/`je` counts rise (for example `kem_asm_probe` 76 → 124 `ja`/`je`/…).
+      The no-overflow build is therefore not comparable to the shipped one, so the counts cannot be
+      subtracted. **Still open:** the shipped binary's loop-control and bounds-check jumps are not classified
+      one by one, and the `ja`/`je` changes need a disassembly check before any strict claim.
+      **Disassembly, shipped build (2026-12-22):** `kem_asm_probe` has 111 jumps across 17 probe-labelled
+      functions. The `test`/`cmpb` groups are allocation null checks, Keccak finished and length dispatch,
+      `sample_ntt` rejection on public-`rho` XOF output, `Result`/`Error` discriminant checks, and a
+      `cmpl $13635583` check that looks like a 12-bit range check, probably on encapsulation-key bytes
+      (not yet traced to its source line). The `jo` guards are on coefficient arithmetic and are never
+      taken for in-range values. The `test`/`cmpb` groups I traced do not compare a secret coefficient. I
+      have not checked every `je` after `cmpq`, though the ones I sampled are loop control. The `ja`/`je` rise in
+      the no-overflow build is still not explained.
+      **Dynamic check (2026-12-22):** `crates/tpt-crypto-kem/tests/leakage_decaps.rs` is a dudect-style
+      Welch test on ML-KEM-768 decapsulation, with the accept path (valid ciphertext) against the implicit-
+      rejection path (one flipped byte). It is `#[ignore]`d and run in release mode. Results on this
+      Windows machine: 20k samples, t = 0.01 and 0.09 (mean about 107 µs, sd about 14 µs); 200k samples,
+      t = −0.10. Negative control (`TPT_LEAKAGE_CONTROL=1`, 10 µs delay on the reject class): t = 71.6, so
+      the test fails as it should. A 1 µs control was not detectable at this noise level. Limits: one key,
+      one timing platform, one secret-dependent partition. This is evidence, not a proof.
 - [x] Ed25519 field add/sub, Ed25519 point add, and AEAD tag verify (16 and 32 bytes):
       probed and strict (`field_asm_probe`, `curve_asm_probe`, `aead_asm_probe`).
       **Finding (2026-11-11), fixed:** the first scan failed. Two problems:
