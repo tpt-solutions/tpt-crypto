@@ -66,4 +66,4 @@ verification:
 evidence:
   cargo-test: -p tpt-crypto-sig --test ecdsa rfc6979
   cargo-test: -p tpt-crypto-sig --test ecdsa round_trip_and_tamper
-  cargo-test: -p tpt-crypto-sig --test ecdsa signatures_are_low_s
+  cargo-test: -p tpt-crypto-sig --test ecdsa signing_emits_low_s

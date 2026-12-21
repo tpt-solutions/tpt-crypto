@@ -67,7 +67,11 @@ fn field<'a>(c: &'a Case, key: &str) -> &'a str {
 #[test]
 fn hybrid_mldsa65_half_matches_independent_reference() {
     let (label, cases) = parse(VECTORS);
-    assert_eq!(label, hybrid::LABEL, "label constant drifted from the vectors");
+    assert_eq!(
+        label,
+        hybrid::LABEL,
+        "label constant drifted from the vectors"
+    );
     assert_eq!(cases.len(), 3, "expected all reference cases");
 
     for c in &cases {
@@ -81,12 +85,22 @@ fn hybrid_mldsa65_half_matches_independent_reference() {
         // 1. Key derivation: the ML-DSA half of the hybrid public key.
         let sk = hybrid::keygen_from_seeds(&ed_seed, &xi);
         let vk_bytes = sk.verifying_key().to_bytes();
-        assert_eq!(&vk_bytes[hybrid::ED_PUBLIC_LEN..], &ml_pk[..], "{}: ML-DSA pk", c.name);
+        assert_eq!(
+            &vk_bytes[hybrid::ED_PUBLIC_LEN..],
+            &ml_pk[..],
+            "{}: ML-DSA pk",
+            c.name
+        );
 
         // 2. Signing: the ML-DSA half of the hybrid signature matches the reference
         //    byte for byte (deterministic mode in both implementations).
         let sig = hybrid::sign(&sk, &ctx, &msg).expect("sign");
-        assert_eq!(&sig.0[hybrid::ED_SIG_LEN..], &ml_sig[..], "{}: ML-DSA sig", c.name);
+        assert_eq!(
+            &sig.0[hybrid::ED_SIG_LEN..],
+            &ml_sig[..],
+            "{}: ML-DSA sig",
+            c.name
+        );
 
         // 3. Standalone ML-DSA verification of the reference signature over the framed message.
         let mut framed = hybrid::LABEL.to_vec();
@@ -103,6 +117,10 @@ fn hybrid_mldsa65_half_matches_independent_reference() {
         hybrid::verify(&vk, &ctx, &msg, &sig.0).expect("hybrid verify");
         let mut bad = sig.0;
         bad[hybrid::ED_SIG_LEN + 100] ^= 1;
-        assert!(hybrid::verify(&vk, &ctx, &msg, &bad).is_err(), "{}: tampered ML half accepted", c.name);
+        assert!(
+            hybrid::verify(&vk, &ctx, &msg, &bad).is_err(),
+            "{}: tampered ML half accepted",
+            c.name
+        );
     }
 }

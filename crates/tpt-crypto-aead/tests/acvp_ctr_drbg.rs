@@ -93,6 +93,6 @@ fn acvp_ctr_drbg_aft_vectors() {
         "{} of {} ACVP ctrDRBG records failed:\n{}",
         failures.len(),
         checked,
-        failures.iter().cloned().collect::<Vec<_>>().join("\n")
+        failures.join("\n")
     );
 }
