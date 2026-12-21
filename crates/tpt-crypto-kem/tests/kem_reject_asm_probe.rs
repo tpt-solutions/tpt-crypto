@@ -12,7 +12,12 @@ use tpt_crypto_ct::select::ct_select_array;
 
 /// Re-encryption check and rejection select, as in `decapsulate`. Compiled for the
 /// assembly scan only.
-pub fn probe_implicit_reject(ct_prime: &[u8], ct: &[u8], k_prime: &[u8; 32], reject: &[u8; 32]) -> [u8; 32] {
+pub fn probe_implicit_reject(
+    ct_prime: &[u8],
+    ct: &[u8],
+    k_prime: &[u8; 32],
+    reject: &[u8; 32],
+) -> [u8; 32] {
     let eq = ct_eq_bytes(ct_prime, ct);
     ct_select_array(eq, *k_prime, *reject)
 }

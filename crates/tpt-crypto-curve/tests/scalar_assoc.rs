@@ -47,13 +47,15 @@ fn le_bytes32(x: u64) -> [u8; 32] {
 
 fn sec1_p256(p: &P256Point) -> Vec<u8> {
     let mut out = vec![0u8; 33];
-    p.to_sec1_compressed(&mut out).expect("point is not identity");
+    p.to_sec1_compressed(&mut out)
+        .expect("point is not identity");
     out
 }
 
 fn sec1_p384(p: &P384Point) -> Vec<u8> {
     let mut out = vec![0u8; 49];
-    p.to_sec1_compressed(&mut out).expect("point is not identity");
+    p.to_sec1_compressed(&mut out)
+        .expect("point is not identity");
     out
 }
 

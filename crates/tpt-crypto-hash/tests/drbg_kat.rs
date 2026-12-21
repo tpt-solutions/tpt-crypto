@@ -90,7 +90,10 @@ where
         })
         .collect();
     ops.sort_by_key(|(i, _, _, _)| *i);
-    assert!(ops.iter().any(|(_, g, _, _)| *g), "record has no generate op");
+    assert!(
+        ops.iter().any(|(_, g, _, _)| *g),
+        "record has no generate op"
+    );
 
     // ACVP semantics (checked against the ACVP-Server expected results):
     // - PR groups: each generate is preceded by Reseed(op.entropy, op.ai), and
@@ -140,7 +143,10 @@ fn hmac_drbg_acvp_all_sha2_and_sha3_groups() {
         };
         *per_mode.entry(mode.to_string()).or_insert(0usize) += 1;
         if got != unhex(f(r, "returned")) {
-            failures.push(format!("{mode} count {}: returned bits mismatch", f(r, "count")));
+            failures.push(format!(
+                "{mode} count {}: returned bits mismatch",
+                f(r, "count")
+            ));
         }
     }
     assert_eq!(per_mode.len(), 10, "expected 10 hash modes");

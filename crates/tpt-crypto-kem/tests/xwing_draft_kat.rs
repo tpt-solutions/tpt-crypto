@@ -24,7 +24,10 @@ fn arr<const N: usize>(v: &[u8]) -> [u8; N] {
 #[test]
 fn xwing_draft_vectors() {
     let mut count = 0;
-    for line in VECTORS.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()) {
+    for line in VECTORS
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+    {
         let f: Vec<&str> = line.split_whitespace().collect();
         assert_eq!(f.len(), 6, "malformed record");
         let seed: [u8; 32] = arr(&hex(f[0]));
@@ -36,7 +39,11 @@ fn xwing_draft_vectors() {
 
         // Keygen: the secret key is the seed, and the public key is ML-KEM ‖ X25519.
         let (pk, sk) = keygen_seed(&seed);
-        assert_eq!(sk.seed().as_slice(), sk_want.as_slice(), "sk record {count}");
+        assert_eq!(
+            sk.seed().as_slice(),
+            sk_want.as_slice(),
+            "sk record {count}"
+        );
         assert_eq!(pk.0.as_slice(), pk_want.as_slice(), "pk record {count}");
 
         // Encapsulation: eseed[0..32] is the ML-KEM message, eseed[32..64] the X25519 ephemeral.
@@ -49,7 +56,11 @@ fn xwing_draft_vectors() {
 
         // Decapsulation recovers the same shared secret.
         let ss_dec = decapsulate(&sk, &ct_want).expect("decapsulate");
-        assert_eq!(ss_dec.as_slice(), ss_want.as_slice(), "decap record {count}");
+        assert_eq!(
+            ss_dec.as_slice(),
+            ss_want.as_slice(),
+            "decap record {count}"
+        );
 
         count += 1;
     }
