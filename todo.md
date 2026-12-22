@@ -1257,6 +1257,17 @@ Windows support). Honest labels: "exhaustively verified over a bounded domain" a
       the baseline. Strict promotion still needs the remaining jumps classified one by one.
       - Harness marking: the encapsulation key and H(ek) are public and stay defined, so the
         `sample_ntt` reports from marking the whole key were false positives and are gone.
+- [x] Presence-branch audit of `unwrap_or` / `unwrap_or_default` in `-curve` (2026-12-23). These
+      branch on `CtOption` presence. Secret-derived sites now use one generic
+      `edwards25519::unwrap_or_zero<F: Field>` (select via `CtOption::unwrap_or_select`): the X25519
+      final inversion (`montgomery25519.rs`), Edwards `affine_y`, the hash-to-curve `inv0`/`inv0f`
+      and `fe_sqrt`, the Ed25519 SSWU `s1`/`sqrt(gx2)` branch, and the BLS `w_to_affine` and
+      `final_exp` inversions. `iso3_shared` no longer branches on whether the denominator product is
+      zero: each denominator is inverted separately (one extra Fp2 inversion per G2 map, not
+      benchmarked). Left as is: Ed25519 decompress (public encoding), the `fp_be_hex` constant parser,
+      and the `w_to_affine` early `None` for the point at infinity (part of the `Option` API; an
+      infinity result from a secret scalar still reveals itself). Tests, clippy and ct-asm: pass.
+      Scalar-mul ctgrind re-run after the change: 0 errors (WSL Valgrind).
 - [x] `ct-asm:` evidence kind in `specs/*.spec`: `ct-asm: <pkg> <probe-target>` runs the
       strict binary scan for that target. Wired into `ct_select.spec` (ct_asm_probe) and
       `aead_tag_verify.spec` (aead_asm_probe). `cargo xtask verify`: 14 verified, 0 failed.
