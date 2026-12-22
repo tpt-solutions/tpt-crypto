@@ -18,8 +18,9 @@
 //! * Signature: `ed25519_sig (64) ‖ mldsa65_sig (3309)`.
 //!
 //! This is **not** the IETF composite-signature wire format
-//! (draft-ietf-lamps-pq-composite-sigs); it is a crate-specific encoding with the
-//! same AND-combination. Use it only between parties built from this crate.
+//! (RFC 10073). It is a crate-specific encoding with the same AND-combination.
+//! Use it only between parties built from this crate. For interoperable
+//! signatures use [`crate::composite`] (`id-MLDSA65-Ed25519-SHA512`).
 //!
 //! Verification computes both checks before deciding, so the result does not
 //! depend on which component failed.

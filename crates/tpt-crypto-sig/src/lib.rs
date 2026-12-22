@@ -17,6 +17,8 @@ extern crate alloc;
 #[cfg(feature = "alloc")]
 pub mod bls;
 pub mod bytes;
+#[cfg(feature = "alloc")]
+pub mod composite;
 pub mod constant_time;
 pub mod ecdsa;
 pub mod ed25519;

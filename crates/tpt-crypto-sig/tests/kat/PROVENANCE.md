@@ -158,3 +158,17 @@ Message for every vector: `tpt-crypto RSA vector message`. Public values only.
 - Negative cases: wrong hash, tampered message, tampered signature, wrong salt length, wrong length,
   `s >= n`, key validation. PKCS#1 DER encoding negatives (trailing bytes, negative INTEGER, wrong tag,
   even modulus) are in `pkcs1_der_rejects_malformed_encodings`.
+
+## `composite_mldsa65_ed25519.txt` — RFC 10073 Appendix E, `id-MLDSA65-Ed25519-SHA512`
+
+- Source: RFC 10073 (Composite ML-DSA for X.509 PKI, Nov 2026), Appendix E, tcId
+  `id-MLDSA65-Ed25519-SHA512`. Extracted from the RFC's JSON block (base64 decoded to hex)
+  by a script that strips page headers and footers. The RFC also points to a GitHub copy
+  of the vectors; that copy was not fetched.
+- Fields: `m`, `ctx` (the RFC's message and context), `pk`, `sk` (ML-DSA seed ‖ Ed25519 seed),
+  `s` (empty context), `sWithContext`. Lengths: pk 1984, sk 64, s 3373.
+- Consumed by `tests/composite_kat.rs`: key derivation, Ed25519 half of both signatures
+  (byte-exact), verification of both RFC signatures, and rejection of wrong context,
+  tampering and wrong message. The RFC's ML-DSA half is hedged (randomized), so its bytes
+  are not reproduced by the deterministic `sign`. Verification is checked instead.
+- Checksum: `sha256 836908223b515d4f81f6a469e65b9d7fc5136027c63efa6558bbeeb4935a7331`.

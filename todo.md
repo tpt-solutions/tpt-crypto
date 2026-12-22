@@ -1002,9 +1002,13 @@ Each item is its own commit so any can be dropped.
 - [~] Hybrid signature: Ed25519 + ML-DSA-65 composite, with KATs.
       - [x] `tpt-crypto-sig::hybrid`: both signatures required, over `LABEL ‖ len(ctx) ‖ ctx ‖ M`. Ed25519
             component checked against a Python `cryptography` reference. Fuzz target `hybrid_verify`.
-      - [ ] This is a crate-specific encoding, not the IETF composite wire format
-            (draft-ietf-lamps-pq-composite-sigs). Status 2026-12-20: the draft is in the RFC
-            Editor queue (revision 19), not yet published. Switch once it is an RFC, or drop the item.
+      - [x] IETF composite wire format: `tpt-crypto-sig::composite` implements
+            `id-MLDSA65-Ed25519-SHA512` from RFC 10073 (published Nov 2026). The ML-DSA half
+            is FIPS 204 deterministic by default, with `sign_hedged` for the RFC's hedged
+            default. KATs: `tests/kat/composite_mldsa65_ed25519.txt` (RFC Appendix E) and
+            `tests/composite_kat.rs`. The Ed25519 half matches byte for byte; the RFC's ML-DSA
+            half is hedged, so its bytes are checked by verification only. The crate-specific
+            `hybrid` module stays for compatibility and is documented as non-IETF.
       - [x] Independent end-to-end KAT for the ML-DSA half (`tests/hybrid_mldsa_ref.rs`, dilithium-py
             reference). It found and fixed a FIPS 204 Algorithm 7 deviation in `ml_dsa::compute_rhoprime`
             (`ρ′` input order) that the sigVer vectors could not catch.
