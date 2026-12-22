@@ -1222,7 +1222,10 @@ Windows support). Honest labels: "exhaustively verified over a bounded domain" a
         The disassembly shows LLVM lowered each field-element select to a `cmove` that chooses
         between two addresses, then loads through the chosen one. The load address depends on
         the secret, so cache lines touched depend on it. ct-asm cannot see this (no branch).
-        Open: fix the select so it stays arithmetic (mask on values), then rerun.
+        **Fixed 2026-12-22.** Two causes: the point select lowered to a cmov on addresses, and
+        `CtOption::unwrap_or_else` branched on presence in the inverse of `z`. The field select
+        is now mask arithmetic with `black_box` on the mask, and the Edwards inverses use
+        `CtOption::unwrap_or_select`. Memcheck: 0 errors. ct-asm strict targets still pass.
       - ML-KEM-768 decaps (secret = dk_PKE and z): 57088 errors from 389 contexts. All but one
         are overflow checks on secret arithmetic: `jo` after `imul`/`sub`/`add` in
         `montgomery_reduce`/`fqmul` (poly.rs:39, 46), `poly_add` (poly.rs:200), the NTT and
