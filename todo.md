@@ -1214,6 +1214,25 @@ Windows support). Honest labels: "exhaustively verified over a bounded domain" a
       and selected without branching. The table scan is a fixed 16×192-byte bound. The item
       stays open because it is still report-only, not strict.
 - [ ] Optional instruction-count equality (callgrind): not started.
+- [x] ctgrind (memcheck on secret-marked inputs), triaged 2026-12-22. Harnesses:
+      `crates/tpt-crypto-curve/tests/ctgrind_scalar_mul.rs`, `crates/tpt-crypto-kem/tests/ctgrind_decaps.rs`
+      (both `#[ignore]`, run under valgrind 3.26.0 in WSL, release build with line tables).
+      - Ed25519 scalar mul: 4096 "use of uninitialised value (size 8)" from 4 contexts, all in
+        `EdwardsPoint::ct_select` inside `ct_lookup` (`mul`, edwards25519.rs:198). **Real leak.**
+        The disassembly shows LLVM lowered each field-element select to a `cmove` that chooses
+        between two addresses, then loads through the chosen one. The load address depends on
+        the secret, so cache lines touched depend on it. ct-asm cannot see this (no branch).
+        Open: fix the select so it stays arithmetic (mask on values), then rerun.
+      - ML-KEM-768 decaps (secret = dk_PKE and z): 57088 errors from 389 contexts. All but one
+        are overflow checks on secret arithmetic: `jo` after `imul`/`sub`/`add` in
+        `montgomery_reduce`/`fqmul` (poly.rs:39, 46), `poly_add` (poly.rs:200), the NTT and
+        inverse NTT, and `kpke_decrypt` (pke.rs:275). The values never overflow, so the branch is
+        never taken, but it is still a branch on a secret-derived flag. Fix: use explicit
+        `wrapping_*` ops in these kernels (or prove the range and use unchecked ops).
+        This is the same root as the ct-asm jump count; the `overflow-checks` decision in V3 above
+        is the cause.
+      - Harness marking: the encapsulation key and H(ek) are public and stay defined, so the
+        `sample_ntt` reports from marking the whole key were false positives and are gone.
 - [x] `ct-asm:` evidence kind in `specs/*.spec`: `ct-asm: <pkg> <probe-target>` runs the
       strict binary scan for that target. Wired into `ct_select.spec` (ct_asm_probe) and
       `aead_tag_verify.spec` (aead_asm_probe). `cargo xtask verify`: 14 verified, 0 failed.

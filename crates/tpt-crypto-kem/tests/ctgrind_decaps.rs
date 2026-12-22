@@ -34,7 +34,12 @@ fn make_undefined(buf: &[u8]) {
 fn ctgrind_ml_kem768_decaps() {
     // Key generation runs on defined seeds; only decapsulation is the target.
     let (_pk, mut sk) = keygen_seed::<MlKem768>(&[0xAA; 32], &[0x55; 32]);
-    make_undefined(&sk.bytes);
+    // Only dk_PKE (the secret NTT vector) and z are secret. The encapsulation key and
+    // H(ek) are public, so they stay defined.
+    let k_bytes = 384 * 3;
+    let n = sk.bytes.len();
+    make_undefined(&sk.bytes[..k_bytes]);
+    make_undefined(&sk.bytes[n - 32..]);
     let ct = core::hint::black_box(vec![0u8; MlKem768::CT_LEN]);
     let out = decapsulate::<MlKem768>(&sk, &ct);
     core::hint::black_box(out.is_ok());
