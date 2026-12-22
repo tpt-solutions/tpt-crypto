@@ -36,14 +36,14 @@ pub type Poly = [i32; N];
 #[inline]
 pub fn montgomery_reduce(a: i32) -> i32 {
     let t = (a as i16).wrapping_mul(QINV as i16) as i32;
-    let r = (a - t.wrapping_mul(Q)) >> 16;
+    let r = a.wrapping_sub(t.wrapping_mul(Q)) >> 16;
     freeze(r)
 }
 
 /// Montgomery multiplication of two Montgomery-encoded coefficients.
 #[inline]
 pub fn fqmul(a: i32, b: i32) -> i32 {
-    montgomery_reduce(a * b)
+    montgomery_reduce(a.wrapping_mul(b))
 }
 
 /// Reduce a coefficient into canonical `[0, q)` form.
@@ -53,7 +53,7 @@ pub fn freeze(x: i32) -> i32 {
     // is all ones for a negative value and zero otherwise. Coefficients are secret,
     // so this must not compile to a secret-dependent jump.
     let r = x % Q;
-    r + (Q & (r >> 31))
+    r.wrapping_add(Q & (r >> 31))
 }
 
 // ---------------------------------------------------------------------------
@@ -93,8 +93,8 @@ pub fn ntt(r: &mut Poly) {
             let mut j = start;
             while j < start + len {
                 let t = fqmul(zeta, r[j + len]);
-                r[j + len] = r[j] - t;
-                r[j] += t;
+                r[j + len] = r[j].wrapping_sub(t);
+                r[j] = r[j].wrapping_add(t);
                 j += 1;
             }
             start += 2 * len;
@@ -123,8 +123,8 @@ pub fn invntt_tomont(r: &mut Poly) {
             let mut j = start;
             while j < start + len {
                 let t = r[j];
-                r[j] = freeze(t + r[j + len]);
-                r[j + len] = fqmul(zeta, r[j + len] - t);
+                r[j] = freeze(t.wrapping_add(r[j + len]));
+                r[j + len] = fqmul(zeta, r[j + len].wrapping_sub(t));
                 j += 1;
             }
             start += 2 * len;
@@ -146,13 +146,13 @@ pub fn poly_basemul(r: &mut Poly, a: &Poly, b: &Poly) {
         let zeta = ZETAS[64 + i];
         // First pair: coefficients [4i, 4i+1].
         let t = fqmul(fqmul(a[4 * i + 1], b[4 * i + 1]), zeta);
-        r[4 * i] = t + fqmul(a[4 * i], b[4 * i]);
-        r[4 * i + 1] = fqmul(a[4 * i], b[4 * i + 1]) + fqmul(a[4 * i + 1], b[4 * i]);
+        r[4 * i] = t.wrapping_add(fqmul(a[4 * i], b[4 * i]));
+        r[4 * i + 1] = fqmul(a[4 * i], b[4 * i + 1]).wrapping_add(fqmul(a[4 * i + 1], b[4 * i]));
         // Second pair: coefficients [4i+2, 4i+3] with `-zeta`.
         let z2 = -zeta;
         let t = fqmul(fqmul(a[4 * i + 3], b[4 * i + 3]), z2);
-        r[4 * i + 2] = t + fqmul(a[4 * i + 2], b[4 * i + 2]);
-        r[4 * i + 3] = fqmul(a[4 * i + 2], b[4 * i + 3]) + fqmul(a[4 * i + 3], b[4 * i + 2]);
+        r[4 * i + 2] = t.wrapping_add(fqmul(a[4 * i + 2], b[4 * i + 2]));
+        r[4 * i + 3] = fqmul(a[4 * i + 2], b[4 * i + 3]).wrapping_add(fqmul(a[4 * i + 3], b[4 * i + 2]));
     }
 }
 
@@ -197,7 +197,7 @@ pub fn basemul_polys(a: &Poly, b: &Poly) -> Poly {
 pub fn poly_add(a: &Poly, b: &Poly) -> Poly {
     let mut r = [0i32; N];
     for i in 0..N {
-        r[i] = a[i] + b[i];
+        r[i] = a[i].wrapping_add(b[i]);
     }
     r
 }
@@ -206,7 +206,7 @@ pub fn poly_add(a: &Poly, b: &Poly) -> Poly {
 pub fn poly_sub(a: &Poly, b: &Poly) -> Poly {
     let mut r = [0i32; N];
     for i in 0..N {
-        r[i] = a[i] - b[i];
+        r[i] = a[i].wrapping_sub(b[i]);
     }
     r
 }
@@ -219,7 +219,7 @@ pub fn poly_sub(a: &Poly, b: &Poly) -> Poly {
 pub fn compress(x: i32, d: usize) -> i32 {
     let x = freeze(x);
     let shifted = x << d;
-    ((shifted + Q / 2) / Q) & ((1i32 << d) - 1)
+    (shifted.wrapping_add(Q / 2) / Q) & ((1i32 << d) - 1)
 }
 
 /// `Decompress_q(y, d)`: recover a `q`-wide coefficient from a `d`-bit value.
@@ -234,7 +234,7 @@ pub fn poly_frommsg(msg: &[u8; 32]) -> Poly {
     let mut r = [0i32; N];
     for i in 0..N {
         let bit = (msg[i >> 3] >> (i & 7)) & 1;
-        r[i] = (bit as i32) * 1665;
+        r[i] = (bit as i32).wrapping_mul(1665);
     }
     r
 }
@@ -245,7 +245,7 @@ pub fn poly_tomsg(p: &Poly) -> [u8; 32] {
     let mut msg = [0u8; 32];
     for i in 0..N {
         let w = freeze(p[i]);
-        let bit = (((2 * w + Q / 2) / Q) & 1) as u8;
+        let bit = (((w.wrapping_mul(2).wrapping_add(Q / 2)) / Q) & 1) as u8;
         msg[i >> 3] |= bit << (i & 7);
     }
     msg

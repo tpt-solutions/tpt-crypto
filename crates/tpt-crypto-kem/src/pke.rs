@@ -272,7 +272,7 @@ pub fn kpke_decrypt<P: MlKemParams>(s_hat: &PolyVec, ct: &[u8]) -> Result<[u8; 3
 
     let mut m_poly = [0i32; N];
     for k in 0..N {
-        m_poly[k] = freeze((v[k] as i32) - (w[k] as i32));
+        m_poly[k] = freeze((v[k] as i32).wrapping_sub(w[k] as i32));
     }
     Ok(poly_tomsg(&m_poly))
 }
