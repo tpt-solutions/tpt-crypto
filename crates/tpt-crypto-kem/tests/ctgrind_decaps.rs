@@ -16,7 +16,7 @@
     not(debug_assertions)
 ))]
 
-use tpt_crypto_kem::ml_kem::{decapsulate, keygen_seed};
+use tpt_crypto_kem::ml_kem::{decapsulate, encapsulate_msg, keygen_seed};
 use tpt_crypto_kem::params::{MlKem768, MlKemParams};
 
 /// Mark `buf` as undefined for memcheck. Outside Valgrind this request fails;
@@ -42,5 +42,20 @@ fn ctgrind_ml_kem768_decaps() {
     make_undefined(&sk.bytes[n - 32..]);
     let ct = core::hint::black_box(vec![0u8; MlKem768::CT_LEN]);
     let out = decapsulate::<MlKem768>(&sk, &ct);
+    core::hint::black_box(out.is_ok());
+}
+
+/// Same key marking, but on a valid ciphertext, so the success path (re-encryption
+/// matches, real shared secret returned) runs under memcheck as well.
+#[test]
+#[ignore = "run under valgrind: see module docs"]
+fn ctgrind_ml_kem768_decaps_valid() {
+    let (pk, mut sk) = keygen_seed::<MlKem768>(&[0xAA; 32], &[0x55; 32]);
+    let (_ss, ct) = encapsulate_msg::<MlKem768>(&pk, &[0x33; 32]).expect("encapsulate");
+    let k_bytes = 384 * 3;
+    let n = sk.bytes.len();
+    make_undefined(&sk.bytes[..k_bytes]);
+    make_undefined(&sk.bytes[n - 32..]);
+    let out = decapsulate::<MlKem768>(&sk, &ct.bytes);
     core::hint::black_box(out.is_ok());
 }

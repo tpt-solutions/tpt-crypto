@@ -1230,10 +1230,12 @@ Windows support). Honest labels: "exhaustively verified over a bounded domain" a
         are overflow checks on secret arithmetic: `jo` after `imul`/`sub`/`add` in
         `montgomery_reduce`/`fqmul` (poly.rs:39, 46), `poly_add` (poly.rs:200), the NTT and
         inverse NTT, and `kpke_decrypt` (pke.rs:275). The values never overflow, so the branch is
-        never taken, but it is still a branch on a secret-derived flag. Fix: use explicit
-        `wrapping_*` ops in these kernels (or prove the range and use unchecked ops).
-        This is the same root as the ct-asm jump count; the `overflow-checks` decision in V3 above
-        is the cause.
+        never taken, but it is still a branch on a secret-derived flag.
+        **Fixed 2026-12-22:** those kernels now use `wrapping_*` ops (poly.rs, pke.rs). Workspace
+        `overflow-checks = true` is kept for everything else. ctgrind on decaps, both the rejection
+        and the valid-ciphertext path: 0 errors. ct-asm: no `jo` left in any KEM probe. The
+        report-only jump counts moved (kem_asm 76 to 107, kem_pke 58 to 90): the new jumps are
+        not secret-dependent per memcheck, and they still need triage.
       - Harness marking: the encapsulation key and H(ek) are public and stay defined, so the
         `sample_ntt` reports from marking the whole key were false positives and are gone.
 - [x] `ct-asm:` evidence kind in `specs/*.spec`: `ct-asm: <pkg> <probe-target>` runs the
