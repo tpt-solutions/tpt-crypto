@@ -1213,6 +1213,12 @@ Windows support). Honest labels: "exhaustively verified over a bounded domain" a
       runs `%r14` from 6 down to 0 (`movl $6`), indexing limbs. Secret bits are read with `btq`
       and selected without branching. The table scan is a fixed 16×192-byte bound. The item
       stays open because it is still report-only, not strict.
+      **Site triage (2026-12-22):** the 28 objdump jumps in `curve_mul_asm_probe` map to
+      `edwards25519.rs` fixed-bound loops (`mul` nibble and doubling loops), `lookup.rs` loop over
+      the public table, and `field.rs` public limb and bit counters (`while limb > 0`, the bit loop).
+      None tests a secret value. Still report-only, as above.
+      **Unverified:** `unwrap_or` on secret data remains in `montgomery25519.rs:80` (X25519 path)
+      and `hash_to_curve.rs`. Those sites are not yet triaged.
 - [ ] Optional instruction-count equality (callgrind): not started.
 - [x] ctgrind (memcheck on secret-marked inputs), triaged 2026-12-22. Harnesses:
       `crates/tpt-crypto-curve/tests/ctgrind_scalar_mul.rs`, `crates/tpt-crypto-kem/tests/ctgrind_decaps.rs`
@@ -1236,6 +1242,19 @@ Windows support). Honest labels: "exhaustively verified over a bounded domain" a
         and the valid-ciphertext path: 0 errors. ct-asm: no `jo` left in any KEM probe. The
         report-only jump counts moved (kem_asm 76 to 107, kem_pke 58 to 90): the new jumps are
         not secret-dependent per memcheck, and they still need triage.
+      **Site triage (2026-12-22):** every jump site in the six report-only probes, mapped to source
+      line by line with `addr2line -i` (`jumps2_report.txt`), falls in public control flow:
+      `encode.rs` `pack_bits`/`pack_poly` bit and byte counters, `poly.rs` loops and public-length
+      checks, `pke.rs` zero-fill and public-length errors, `sampler.rs` `cbd` public `eta` loop,
+      `sha3.rs` absorb/squeeze length dispatch and public-counter loops, `cmp.rs` `ct_eq_bytes`
+      public-length loops, `lookup.rs` and `edwards25519.rs` fixed-bound loops, `field.rs` public
+      limb and bit counters, and `ml_kem.rs` public-length and slice-bound checks. The objdump jump
+      counts are higher than the scanner's (it counts only `probe_`-labelled bodies). The per-site
+      mapping is by source file and category, not a line-by-line trace of every jump, so the scanner
+      stays report-only. **Baseline gate (2026-12-22):** `xtask ct-asm` now gates each report-only
+      target on its triaged per-mnemonic counts (`Gate::Baseline` in `xtask/src/main.rs`). A new
+      mnemonic or a count above its baseline fails the run; counts below pass with a note to lower
+      the baseline. Strict promotion still needs the remaining jumps classified one by one.
       - Harness marking: the encapsulation key and H(ek) are public and stay defined, so the
         `sample_ntt` reports from marking the whole key were false positives and are gone.
 - [x] `ct-asm:` evidence kind in `specs/*.spec`: `ct-asm: <pkg> <probe-target>` runs the
