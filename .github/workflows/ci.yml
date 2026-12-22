@@ -207,6 +207,20 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo xtask ct-asm
 
+  no-panic:
+    # Link-time panic-freedom checks for decoders (#[no_panic]). These only run in
+    # release builds: the probe files are gated with cfg(not(debug_assertions)).
+    name: no-panic
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - run: >-
+          cargo test --release
+          -p tpt-crypto-curve -p tpt-crypto-sig -p tpt-crypto-aead
+          --test no_panic_decoders
+
   audit:
     name: cargo-audit
     runs-on: ubuntu-latest
