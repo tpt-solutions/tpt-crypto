@@ -152,11 +152,11 @@ fn hash_to_field_2<C: Sswu>(msg: &[u8], dst: &[u8]) -> (Fe<C>, Fe<C>) {
 // --- Simplified SWU (generic, RFC 9380 §6.6.2 / Appendix F.2) -----------
 
 fn inv0<P: FieldParams>(x: &FieldElement<P>) -> FieldElement<P> {
-    x.invert().unwrap_or(FieldElement::<P>::zero())
+    crate::edwards25519::unwrap_or_zero(x.invert())
 }
 
 fn inv0f<F: Field>(x: &F) -> F {
-    x.invert().unwrap_or(F::zero())
+    crate::edwards25519::unwrap_or_zero(x.invert())
 }
 
 fn sgn0<P: FieldParams>(x: &FieldElement<P>) -> u8 {
@@ -167,7 +167,7 @@ fn sgn0<P: FieldParams>(x: &FieldElement<P>) -> u8 {
 fn fe_sqrt<P: FieldParams>(v: &FieldElement<P>) -> (FieldElement<P>, bool) {
     let r = v.sqrt();
     (
-        r.unwrap_or(FieldElement::<P>::zero()),
+        crate::edwards25519::unwrap_or_zero(r),
         r.is_some().into_bool(),
     )
 }
@@ -255,8 +255,8 @@ fn map_to_curve_ell2_25519(u: &Ed25519Field) -> (Ed25519Field, Ed25519Field) {
     let s1 = gx1.sqrt();
     let e2 = s1.is_some();
     let x = <Ed25519Field as Field>::ct_select(&x2, &x1, e2);
-    let y1 = s1.unwrap_or(Ed25519Field::zero());
-    let y2 = gx2.sqrt().unwrap_or(Ed25519Field::zero());
+    let y1 = crate::edwards25519::unwrap_or_zero(s1);
+    let y2 = crate::edwards25519::unwrap_or_zero(gx2.sqrt());
     let y0 = <Ed25519Field as Field>::ct_select(&y2, &y1, e2);
 
     // y = CMOV(y0, -y0, e2 XOR (sgn0(y0) == 1))
@@ -587,19 +587,14 @@ mod bls {
         (x, y)
     }
 
-    /// 3-isogeny with the two denominators inverted together.
+    /// 3-isogeny. Each denominator is inverted on its own, with no branch on whether
+    /// the product is zero. The shared-inversion shortcut branched on that, and the
+    /// denominators depend on the hashed input. It costs one extra Fp2 inversion.
     fn iso3_shared(xp: &Fp2, yp: &Fp2) -> (Fp2, Fp2) {
         let xden = poly2(&ISO3_XDEN, xp);
         let yden = poly2(&ISO3_YDEN, xp);
-        let prod = xden.mul(&yden);
-        let inv = prod.invert();
-        let (xden_inv, yden_inv) = if inv.is_some().into_bool() {
-            let i = inv.unwrap_or_default();
-            (i.mul(&yden), i.mul(&xden))
-        } else {
-            // A zero denominator is the (negligible-probability) exceptional case.
-            (inv0f(&xden), inv0f(&yden))
-        };
+        let xden_inv = inv0f(&xden);
+        let yden_inv = inv0f(&yden);
         let x = poly2(&ISO3_XNUM, xp).mul(&xden_inv);
         let y = yp.mul(&poly2(&ISO3_YNUM, xp)).mul(&yden_inv);
         (x, y)
