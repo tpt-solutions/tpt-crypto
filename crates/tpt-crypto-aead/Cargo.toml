@@ -27,6 +27,8 @@ aead-trait = ["dep:aead", "alloc", "tpt-crypto-core/alloc"]
 
 [dev-dependencies]
 hex = "0.4"
+# MIT OR Apache-2.0. Dev-only link-time panic check (tests/no_panic_decoders.rs).
+no-panic = "0.1"
 # MIT OR Apache-2.0. Already in Cargo.lock (via criterion); parses Wycheproof JSON in tests.
 serde_json = "1"
 proptest = "1"

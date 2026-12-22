@@ -20,6 +20,8 @@ tpt-crypto-core = { workspace = true }
 
 [dev-dependencies]
 hex = "0.4"
+# no-panic: MIT OR Apache-2.0. Dev-only link-time check (tests/no_panic_decoders.rs).
+no-panic = "0.1"
 
 [features]
 default = ["std"]

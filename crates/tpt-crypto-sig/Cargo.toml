@@ -43,6 +43,8 @@ rand_core = ["tpt-crypto-core/rand_core"]
 tpt-crypto-core = { path = "../tpt-crypto-core", default-features = false, features = ["std"] }
 tpt-crypto-hash = { path = "../tpt-crypto-hash", default-features = false, features = ["std"] }
 hex = "0.4"
+# MIT OR Apache-2.0. Dev-only link-time panic check (tests/no_panic_decoders.rs).
+no-panic = "0.1"
 # MIT OR Apache-2.0 — lets `src/signature_impls.rs` compile under `cfg(test)`
 # without enabling the `signature` feature
 signature = { version = "3", default-features = false }
