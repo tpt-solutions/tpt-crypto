@@ -588,10 +588,17 @@ impl<P: FieldParams> Neg for FieldElement<P> {
 impl<P: FieldParams> CtSelect for FieldElement<P> {
     #[inline]
     fn ct_select(cond: tpt_crypto_ct::Choice, a: Self, b: Self) -> Self {
+        // Bitmask select on the limb values. This is arithmetic, not `cond ? a : b`:
+        // when the select is written as a conditional, LLVM can lower a whole-element
+        // select to a `cmov` on addresses, and the load address then depends on the
+        // secret (found by ctgrind on the Ed25519 scalar multiplication; todo V3).
+        // The mask goes through `black_box`: without it LLVM recognises the xor/and form
+        // as a select and folds it back into a cmov on addresses.
+        let mask = core::hint::black_box(0u64.wrapping_sub(u64::from(cond.unwrap_u8() != 0)));
         let mut limbs = [0u64; MAX_LIMBS];
         let mut i = 0;
         while i < MAX_LIMBS {
-            limbs[i] = u64::ct_select(cond, a.limbs[i], b.limbs[i]);
+            limbs[i] = b.limbs[i] ^ (mask & (a.limbs[i] ^ b.limbs[i]));
             i += 1;
         }
         FieldElement {

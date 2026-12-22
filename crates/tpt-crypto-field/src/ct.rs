@@ -162,14 +162,30 @@ impl<T> CtOption<T> {
         }
     }
 
-    /// Return `value` if present, else `default`. Constant-time in the choice.
+    /// Return `value` if present, else `default`.
+    ///
+    /// **Not constant-time in the presence flag:** this branches on it, and the
+    /// compiler may lower the branch to a `cmov` on addresses. Use
+    /// [`CtOption::unwrap_or_select`] when the presence of the value is secret.
     #[inline]
     #[must_use]
     pub fn unwrap_or(self, default: T) -> T {
         self.unwrap_or_else(|| default)
     }
 
-    /// Return `value` if present, else the result of `f()`.
+    /// Return `value` if present, else `default`, with a branch-free select.
+    ///
+    /// `select(present, value, default)` must return `value` when `present` is set
+    /// and `default` otherwise. Pass a field `ct_select` adapted to that order. The
+    /// presence flag never reaches a branch.
+    #[inline]
+    #[must_use]
+    pub fn unwrap_or_select(self, default: T, select: impl FnOnce(Choice, T, T) -> T) -> T {
+        select(self.is_some, self.value, default)
+    }
+
+    /// Return `value` if present, else the result of `f()`. Branches on presence
+    /// (see [`CtOption::unwrap_or`]).
     #[inline]
     #[must_use]
     pub fn unwrap_or_else<F: FnOnce() -> T>(self, f: F) -> T {
