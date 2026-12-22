@@ -22,10 +22,13 @@ pub fn probe_implicit_reject(
     ct_select_array(eq, *k_prime, *reject)
 }
 
+/// Signature of `probe_implicit_reject`.
+type RejectProbeFn = fn(&[u8], &[u8], &[u8; 32], &[u8; 32]) -> [u8; 32];
+
 /// Not run. Taking the address keeps the probe in the emitted code.
 #[test]
 #[ignore = "keeps the probe in the emitted assembly; never run"]
 fn keep_probes_alive() {
-    let f: fn(&[u8], &[u8], &[u8; 32], &[u8; 32]) -> [u8; 32] = probe_implicit_reject;
+    let f: RejectProbeFn = probe_implicit_reject;
     std::hint::black_box(f);
 }
