@@ -7,7 +7,7 @@
 //! Release builds only: in debug the check does not apply and the link fails.
 #![cfg(not(debug_assertions))]
 
-use tpt_crypto_sig::ecdsa::{P256, Signature as EcdsaSignature};
+use tpt_crypto_sig::ecdsa::{Signature as EcdsaSignature, P256};
 use tpt_crypto_sig::ed25519::{Signature, VerifyingKey};
 use tpt_crypto_sig::encoding::{ed25519_public_from_spki, ed25519_seed_from_pkcs8};
 

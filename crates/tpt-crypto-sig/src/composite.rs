@@ -143,7 +143,10 @@ pub fn keygen_from_seeds(ml_seed: &[u8; ML_SEED_LEN], ed_seed: &[u8; ED_SEED_LEN
         ml_seed: SecretBox::new(*ml_seed),
         ed_seed: SecretBox::new(*ed_seed),
         ml: ml_sk,
-        verifying: VerifyingKey { ml: ml_pk, ed: ed_pk },
+        verifying: VerifyingKey {
+            ml: ml_pk,
+            ed: ed_pk,
+        },
     }
 }
 

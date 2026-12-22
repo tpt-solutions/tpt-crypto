@@ -47,7 +47,10 @@ fn keygen_matches_rfc_public_key() {
 fn ed25519_half_matches_rfc_empty_context() {
     let sk = SigningKey::from_bytes(&field("sk")).unwrap();
     let sig = composite::sign(&sk, b"", &field("m")).unwrap();
-    assert_eq!(sig.0[composite::ML_SIG_LEN..], field("s")[composite::ML_SIG_LEN..]);
+    assert_eq!(
+        sig.0[composite::ML_SIG_LEN..],
+        field("s")[composite::ML_SIG_LEN..]
+    );
 }
 
 #[test]
