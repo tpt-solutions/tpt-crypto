@@ -1319,5 +1319,5 @@ Windows support). Honest labels: "exhaustively verified over a bounded domain" a
 - [ ] Kani for `-ct` laws and decoder panic-freedom only (small and tractable).
 - [ ] Cryptol/SAW equivalence for SHA-256, Keccak-f and ChaCha20.
 - [ ] Verus or hax -> F* for the field reduction lemma and ML-KEM.
-- [ ] State the proof boundary (Rust/LLVM semantics, not machine code) in `SECURITY.md`
+- [x] State the proof boundary (Rust/LLVM semantics, not machine code) in `SECURITY.md`
       and `AGENTS.md` whenever any of the above lands.
