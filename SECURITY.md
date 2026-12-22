@@ -69,6 +69,10 @@ No part of this workspace is machine-checked end to end. The checks that exist a
 - **Statistical leakage tests** (`cargo xtask leakage`, Welch t-test): evidence
   against leakage, not a proof of its absence.
 - **Known-answer and property tests**, mutation testing (`cargo mutants`) for test strength.
+- **Link-time panic-freedom** (`#[no_panic]`, release builds only): the Ed25519 point,
+  key and signature parsers, the SPKI/PKCS#8 and ECDSA DER parsers, and the AEAD tag
+  parser. Not covered: the ML-KEM decapsulation path (see `todo.md`), and any
+  decoder that allocates. Checked by the `no_panic` probe tests in CI.
 
 The formal claims stop at the Rust source and LLVM semantics. Anything below that
 (the code generated for the target machine, microarchitecture, the compiler's
