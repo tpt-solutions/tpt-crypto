@@ -34,3 +34,8 @@ workspace = true
 [package.metadata.docs.rs]
 all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
+
+# MIT. Valgrind client requests for the ctgrind harness (tests/ctgrind_*.rs).
+# Linux x86-64 only; the harness is #[ignore]d and runs under valgrind.
+[target.'cfg(all(target_os = "linux", target_arch = "x86_64"))'.dev-dependencies]
+crabgrind = { version = "0.6", features = ["valgrind"] }

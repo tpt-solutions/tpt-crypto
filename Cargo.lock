@@ -216,6 +216,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "crabgrind"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54036bb8d52f1ad7f0a1e89d234073355e9d91d03b09ba59136a1e06e8cbbb34"
+dependencies = [
+ "cc",
+ "object",
+ "pkg-config",
+ "rustversion",
+]
+
+[[package]]
 name = "criterion"
 version = "0.8.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -499,6 +511,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "object"
+version = "0.39.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2e5a6c098c7a3b6547378093f5cc30bc54fd361ce711e05293a5cc589562739b"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -525,6 +546,12 @@ name = "pin-project-lite"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
+
+[[package]]
+name = "pkg-config"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "plotters"
@@ -990,6 +1017,7 @@ dependencies = [
 name = "tpt-crypto-curve"
 version = "0.1.0"
 dependencies = [
+ "crabgrind",
  "hex",
  "no-panic",
  "tpt-crypto-core",
@@ -1029,6 +1057,7 @@ dependencies = [
 name = "tpt-crypto-kem"
 version = "0.1.0"
 dependencies = [
+ "crabgrind",
  "hex",
  "proptest",
  "tpt-crypto-aead",
