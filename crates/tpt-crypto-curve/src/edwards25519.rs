@@ -13,9 +13,11 @@ use tpt_crypto_hash::Hasher;
 /// presence flag: the inverse of a secret `z` must not feed a branch. The select
 /// goes through the `Field` convention (returns its second argument when set).
 #[inline]
-fn inv_or_zero(inv: CtOption<Ed25519Field>) -> Ed25519Field {
-    inv.unwrap_or_select(Ed25519Field::zero(), |present, value, zero| {
-        fe_ct_select(&zero, &value, present)
+/// `value` if present, else zero, without branching on presence. Used for field
+/// inversions whose input may be secret (`0` has no inverse).
+pub(crate) fn unwrap_or_zero<F: Field>(inv: CtOption<F>) -> F {
+    inv.unwrap_or_select(F::zero(), |present, value, zero| {
+        <F as Field>::ct_select(&zero, &value, present)
     })
 }
 fn fe_ct_select(a: &Ed25519Field, b: &Ed25519Field, choice: Choice) -> Ed25519Field {
@@ -217,7 +219,7 @@ impl EdwardsPoint {
 
     /// Affine y-coordinate of this point (y / z).
     pub fn affine_y(&self) -> Ed25519Field {
-        let zinv = self.z.invert().unwrap_or(Ed25519Field::zero());
+        let zinv = unwrap_or_zero(self.z.invert());
         self.y.mul(&zinv)
     }
 
@@ -228,12 +230,12 @@ impl EdwardsPoint {
         let one = Ed25519Field::one();
         let num = one.add(&y);
         let den = one.sub(&y);
-        num.mul(&inv_or_zero(den.invert()))
+        num.mul(&unwrap_or_zero(den.invert()))
     }
 
     /// Compress to the canonical 32-byte little-endian encoding (y with sign of x).
     pub fn compress(&self) -> [u8; 32] {
-        let zinv = inv_or_zero(self.z.invert());
+        let zinv = unwrap_or_zero(self.z.invert());
         let x = self.x.mul(&zinv);
         let y = self.y.mul(&zinv);
         let bytes48 = y.to_bytes();
@@ -301,8 +303,8 @@ impl EdwardsPoint {
 
 impl CtEq for EdwardsPoint {
     fn ct_eq(&self, other: &Self) -> Choice {
-        let zinv1 = inv_or_zero(self.z.invert());
-        let zinv2 = inv_or_zero(other.z.invert());
+        let zinv1 = unwrap_or_zero(self.z.invert());
+        let zinv2 = unwrap_or_zero(other.z.invert());
         let x1 = self.x.mul(&zinv1);
         let y1 = self.y.mul(&zinv1);
         let x2 = other.x.mul(&zinv2);

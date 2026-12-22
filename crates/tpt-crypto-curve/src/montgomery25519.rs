@@ -77,7 +77,7 @@ impl X25519 {
         cswap(sc, &mut z2, &mut z3);
 
         // Final inversion: result = x2 / z2 = x2 * z2^(p-2) mod p.
-        let z2_inv = z2.invert().unwrap_or(Ed25519Field::zero());
+        let z2_inv = crate::edwards25519::unwrap_or_zero(z2.invert());
         let r = x2.mul(&z2_inv);
         Self::to_le32(&r)
     }

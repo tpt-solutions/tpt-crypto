@@ -182,7 +182,7 @@ fn w_to_affine<F: Field>(p: &(F, F, F)) -> Option<(F, F)> {
     if zi.is_none().into_bool() {
         return None;
     }
-    let zi = zi.unwrap_or_default();
+    let zi = crate::edwards25519::unwrap_or_zero(zi);
     Some((p.0.mul(&zi), p.1.mul(&zi)))
 }
 
@@ -709,7 +709,9 @@ const XM1_SQ_OVER_3: [u64; 2] = [0x8c00_aaab_0000_aaab, 0x396c_8c00_5555_e156];
 fn final_exp(f: &Fp12) -> Fp12 {
     let fr = Frob::new();
     // `f` is a nonzero Miller output, so the inversion succeeds.
-    let g = f.conjugate().mul(&f.invert().unwrap_or_default());
+    let g = f
+        .conjugate()
+        .mul(&crate::edwards25519::unwrap_or_zero(f.invert()));
     let g = fr.frob2(&g).mul(&g);
 
     let t0 = cyclotomic_pow(&g, &XM1_SQ_OVER_3);
