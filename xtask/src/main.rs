@@ -531,7 +531,7 @@ fn verify(strict: bool) -> i32 {
                     }
                 }
                 Evidence::CtAsm { pkg, target } => {
-                    if let Err(e) = ct_asm_one(pkg, target, true) {
+                    if let Err(e) = ct_asm_one(pkg, target, Gate::Strict) {
                         eprintln!(
                             "verify: {}: FAILED — ct-asm {pkg} {target}: {e}",
                             path.display()
@@ -1085,27 +1085,80 @@ fn exhaustive() -> i32 {
 /// probe means the compiler turned the primitive into a branch, and that branch
 /// can depend on a secret. The command fails on any jump and also when no probe is
 /// found, so an empty scan cannot pass.
+/// How a probe target's conditional jumps are gated.
+#[derive(Clone, Copy)]
+enum Gate {
+    /// No conditional jump is allowed.
+    Strict,
+    /// Report-only target whose jumps were triaged by source category (public loop
+    /// counters, public length checks, bounds checks; see todo.md V3). Each entry
+    /// is `(mnemonic, max count)`. A mnemonic missing from the list, or a count above
+    /// its maximum, fails the run, so new jumps cannot appear unreviewed. Counts
+    /// below the maximum pass; lower the maximum when that happens.
+    Baseline(&'static [(&'static str, usize)]),
+}
+
+/// Triaged baselines for the report-only probes. Counts come from the scan of the
+/// shipped build (`overflow-checks = true`). Re-triage and update these numbers
+/// whenever codegen changes. Triage notes: todo.md V3.
+const KEM_ASM_BASELINE: &[(&str, usize)] = &[
+    ("ja", 30),
+    ("jae", 11),
+    ("jb", 4),
+    ("jbe", 5),
+    ("je", 34),
+    ("jne", 23),
+];
+const KEM_PACK_BASELINE: &[(&str, usize)] = &[("ja", 14), ("jae", 13), ("je", 15), ("jne", 4)];
+const KEM_PKE_BASELINE: &[(&str, usize)] =
+    &[("ja", 29), ("jae", 9), ("jb", 4), ("je", 31), ("jne", 17)];
+const KEM_CBD_BASELINE: &[(&str, usize)] =
+    &[("ja", 1), ("jae", 3), ("jb", 4), ("je", 52), ("jne", 7)];
+const KEM_REJECT_BASELINE: &[(&str, usize)] = &[("jae", 2), ("je", 3), ("jne", 3)];
+const CURVE_MUL_BASELINE: &[(&str, usize)] = &[("jb", 1), ("jne", 4)];
+
 fn ct_asm() -> i32 {
-    // (package, probe test target)
-    // (package, probe test target, strict). Strict targets fail on any conditional
-    // jump. Report-only targets are composite functions whose jumps have not been
-    // triaged yet (loops over public lengths, overflow checks); they are listed by
-    // mnemonic and do not fail the run.
-    const PROBES: &[(&str, &str, bool)] = &[
-        ("tpt-crypto-ct", "ct_asm_probe", true),
-        ("tpt-crypto-kem", "kem_asm_probe", false),
-        ("tpt-crypto-kem", "kem_pack_asm_probe", false),
-        ("tpt-crypto-kem", "kem_pke_asm_probe", false),
-        ("tpt-crypto-kem", "kem_cbd_asm_probe", false),
-        ("tpt-crypto-kem", "kem_reject_asm_probe", false),
-        ("tpt-crypto-aead", "aead_asm_probe", true),
-        ("tpt-crypto-field", "field_asm_probe", true),
-        ("tpt-crypto-curve", "curve_asm_probe", true),
-        ("tpt-crypto-curve", "curve_mul_asm_probe", false),
+    // (package, probe test target, gate). Strict targets fail on any conditional jump.
+    // Report-only targets are gated by their triaged baseline.
+    const PROBES: &[(&str, &str, Gate)] = &[
+        ("tpt-crypto-ct", "ct_asm_probe", Gate::Strict),
+        (
+            "tpt-crypto-kem",
+            "kem_asm_probe",
+            Gate::Baseline(KEM_ASM_BASELINE),
+        ),
+        (
+            "tpt-crypto-kem",
+            "kem_pack_asm_probe",
+            Gate::Baseline(KEM_PACK_BASELINE),
+        ),
+        (
+            "tpt-crypto-kem",
+            "kem_pke_asm_probe",
+            Gate::Baseline(KEM_PKE_BASELINE),
+        ),
+        (
+            "tpt-crypto-kem",
+            "kem_cbd_asm_probe",
+            Gate::Baseline(KEM_CBD_BASELINE),
+        ),
+        (
+            "tpt-crypto-kem",
+            "kem_reject_asm_probe",
+            Gate::Baseline(KEM_REJECT_BASELINE),
+        ),
+        ("tpt-crypto-aead", "aead_asm_probe", Gate::Strict),
+        ("tpt-crypto-field", "field_asm_probe", Gate::Strict),
+        ("tpt-crypto-curve", "curve_asm_probe", Gate::Strict),
+        (
+            "tpt-crypto-curve",
+            "curve_mul_asm_probe",
+            Gate::Baseline(CURVE_MUL_BASELINE),
+        ),
     ];
     let mut worst = 0;
-    for (pkg, target, strict) in PROBES {
-        match ct_asm_one(pkg, target, *strict) {
+    for (pkg, target, gate) in PROBES {
+        match ct_asm_one(pkg, target, *gate) {
             Ok(summary) => println!("ct-asm: {summary}"),
             Err(e) => {
                 eprintln!("ct-asm: {pkg} {target}: {e}");
@@ -1114,9 +1167,42 @@ fn ct_asm() -> i32 {
         }
     }
     if worst == 0 {
-        println!("ct-asm: PASS for strict targets (no conditional jumps in their probe functions). Report-only targets are not triaged yet. This is a static check, not a timing proof.");
+        println!("ct-asm: PASS. Strict targets have no conditional jumps in their probe functions; report-only targets match their triaged baseline. This is a static check, not a timing proof.");
     }
     worst
+}
+
+/// Compare per-mnemonic jump counts against a triaged baseline. Returns the failure
+/// message when a mnemonic is new or above its maximum, and a note when a count is
+/// below its maximum (so the baseline can be lowered).
+fn check_baseline(
+    counts: &std::collections::BTreeMap<String, usize>,
+    baseline: &[(&str, usize)],
+) -> Result<Option<String>, String> {
+    let mut over = Vec::new();
+    for (op, n) in counts {
+        match baseline.iter().find(|(b, _)| b == op) {
+            None => over.push(format!("{op} x{n} (not in baseline)")),
+            Some((_, max)) if n > max => over.push(format!("{op} x{n} (baseline {max})")),
+            _ => {}
+        }
+    }
+    if !over.is_empty() {
+        return Err(format!(
+            "conditional jumps above the triaged baseline: {}",
+            over.join(", ")
+        ));
+    }
+    let lower: Vec<String> = baseline
+        .iter()
+        .filter(|(op, max)| counts.get(*op).copied().unwrap_or(0) < *max)
+        .map(|(op, max)| format!("{op} {} < {max}", counts.get(*op).copied().unwrap_or(0)))
+        .collect();
+    Ok(if lower.is_empty() {
+        None
+    } else {
+        Some(format!("baseline can be lowered: {}", lower.join(", ")))
+    })
 }
 
 /// A probe label is a plain `probe_*` symbol, or a mangled name whose `probe_`
@@ -1157,7 +1243,7 @@ fn find_asm(dir: &std::path::Path, prefix: &str) -> Vec<std::path::PathBuf> {
     found
 }
 
-fn ct_asm_one(pkg: &str, target: &str, strict: bool) -> Result<String, String> {
+fn ct_asm_one(pkg: &str, target: &str, gate: Gate) -> Result<String, String> {
     // Cargo treats the test target as up to date and does not re-emit assembly, so
     // clean the package first and remove any earlier output. Otherwise the scan
     // reads a stale file, or none.
@@ -1224,36 +1310,76 @@ fn ct_asm_one(pkg: &str, target: &str, strict: bool) -> Result<String, String> {
     if probes == 0 {
         return Err(format!("no probe_* functions found in {}", asm.display()));
     }
-    if !strict {
-        let mut by_op: std::collections::BTreeMap<String, usize> =
-            std::collections::BTreeMap::new();
-        for v in &violations {
-            let op = v
-                .rsplit(": ")
-                .next()
-                .unwrap_or("")
-                .split_whitespace()
-                .next()
-                .unwrap_or("");
-            *by_op.entry(op.to_string()).or_default() += 1;
+    let mut by_op: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    for v in &violations {
+        let op = v
+            .rsplit(": ")
+            .next()
+            .unwrap_or("")
+            .split_whitespace()
+            .next()
+            .unwrap_or("");
+        *by_op.entry(op.to_string()).or_default() += 1;
+    }
+    match gate {
+        Gate::Strict => {
+            if !violations.is_empty() {
+                return Err(format!(
+                    "{} conditional jump(s) in probe functions:\n  {}",
+                    violations.len(),
+                    violations.join("\n  ")
+                ));
+            }
+            Ok(format!(
+                "{pkg} {target}: {probes} probe-labelled function(s), 0 conditional jumps"
+            ))
         }
-        let ops: Vec<String> = by_op.iter().map(|(k, v)| format!("{k} x{v}")).collect();
-        return Ok(format!(
-            "{pkg} {target}: {probes} probe-labelled function(s), {} conditional jump(s) NOT YET TRIAGED (report only): {}",
-            violations.len(),
-            ops.join(", ")
-        ));
+        Gate::Baseline(baseline) => {
+            let ops: Vec<String> = by_op.iter().map(|(k, v)| format!("{k} x{v}")).collect();
+            let note = check_baseline(&by_op, baseline)
+                .map_err(|e| format!("{e}\n  sites:\n  {}", violations.join("\n  ")))?;
+            Ok(format!(
+                "{pkg} {target}: {probes} probe-labelled function(s), {} conditional jump(s), within triaged baseline (report only): {}{}",
+                violations.len(),
+                ops.join(", "),
+                note.map(|n| format!(". {n}")).unwrap_or_default()
+            ))
+        }
     }
-    if !violations.is_empty() {
-        return Err(format!(
-            "{} conditional jump(s) in probe functions:\n  {}",
-            violations.len(),
-            violations.join("\n  ")
-        ));
+}
+
+#[cfg(test)]
+mod ct_asm_tests {
+    use super::check_baseline;
+    use std::collections::BTreeMap;
+
+    fn counts(pairs: &[(&str, usize)]) -> BTreeMap<String, usize> {
+        pairs.iter().map(|(k, v)| (k.to_string(), *v)).collect()
     }
-    Ok(format!(
-        "{pkg} {target}: {probes} probe-labelled function(s), 0 conditional jumps"
-    ))
+
+    #[test]
+    fn at_baseline_passes_without_note() {
+        let r = check_baseline(&counts(&[("ja", 2), ("je", 1)]), &[("ja", 2), ("je", 1)]);
+        assert_eq!(r.unwrap(), None);
+    }
+
+    #[test]
+    fn count_above_baseline_fails() {
+        let r = check_baseline(&counts(&[("ja", 3)]), &[("ja", 2)]);
+        assert!(r.unwrap_err().contains("ja x3 (baseline 2)"));
+    }
+
+    #[test]
+    fn new_mnemonic_fails() {
+        let r = check_baseline(&counts(&[("jo", 1)]), &[("ja", 2)]);
+        assert!(r.unwrap_err().contains("jo x1 (not in baseline)"));
+    }
+
+    #[test]
+    fn count_below_baseline_passes_with_note() {
+        let r = check_baseline(&counts(&[("ja", 1)]), &[("ja", 2)]).unwrap();
+        assert!(r.unwrap().contains("ja 1 < 2"));
+    }
 }
 
 /// Cheap `Path::exists`-style probe for an executable on `PATH`.
