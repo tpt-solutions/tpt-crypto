@@ -127,31 +127,24 @@ impl Keccak {
         }
     }
 
-    fn absorb(&mut self, mut data: &[u8]) {
-        if self.buflen > 0 {
-            let need = self.rate - self.buflen;
-            let take = need.min(data.len());
-            self.buf[self.buflen..self.buflen + take].copy_from_slice(&data[..take]);
-            self.buflen += take;
-            data = &data[take..];
-            if self.buflen == self.rate {
-                self.xor_block();
-                keccak_f(&mut self.state);
-                self.buflen = 0;
-            }
+    /// Absorb `data` one byte at a time. Every access goes through `get`, and the
+    /// counters wrap, so no step can panic. The permutation dominates the cost.
+    fn absorb(&mut self, data: &[u8]) {
+        for &byte in data {
+            self.push_byte(byte);
         }
-        while data.len() >= self.rate {
-            let block = &data[..self.rate];
-            for k in 0..(self.rate / 8) {
-                let lane = u64::from_le_bytes(block[8 * k..8 * k + 8].try_into().unwrap());
-                self.state[k] ^= lane;
-            }
+    }
+
+    /// Append one byte to the rate buffer, permuting when a block fills.
+    fn push_byte(&mut self, byte: u8) {
+        if let Some(slot) = self.buf.get_mut(self.buflen) {
+            *slot = byte;
+        }
+        self.buflen = self.buflen.wrapping_add(1);
+        if self.buflen >= self.rate {
+            self.xor_block();
             keccak_f(&mut self.state);
-            data = &data[self.rate..];
-        }
-        if !data.is_empty() {
-            self.buf[..data.len()].copy_from_slice(data);
-            self.buflen = data.len();
+            self.buflen = 0;
         }
     }
 
@@ -163,63 +156,65 @@ impl Keccak {
         self.absorb(data);
     }
 
+    /// XOR the first `rate` bytes of `buf` into the state, lane by lane.
     fn xor_block(&mut self) {
-        for k in 0..(self.rate / 8) {
-            let lane = u64::from_le_bytes(self.buf[8 * k..8 * k + 8].try_into().unwrap());
-            self.state[k] ^= lane;
+        let block = self.buf.get(..self.rate).unwrap_or(&[]);
+        for (lane, bytes) in self.state.iter_mut().zip(block.chunks_exact(8)) {
+            if let Ok(b) = <[u8; 8]>::try_from(bytes) {
+                *lane ^= u64::from_le_bytes(b);
+            }
+        }
+    }
+
+    /// Copy the first `rate / 8` state lanes into `squeeze_buf`, little-endian.
+    fn fill_squeeze_buf(&mut self) {
+        let lanes = self.rate / 8;
+        for (dst, lane) in self
+            .squeeze_buf
+            .chunks_exact_mut(8)
+            .zip(self.state.iter())
+            .take(lanes)
+        {
+            if let Ok(d) = <&mut [u8; 8]>::try_from(dst) {
+                *d = lane.to_le_bytes();
+            }
         }
     }
 
     fn finish(&mut self, extra: &[u8]) {
-        let mut i = 0;
-        while i < extra.len() {
-            if self.buflen == self.rate {
-                self.xor_block();
-                keccak_f(&mut self.state);
-                self.buflen = 0;
-            }
-            let space = self.rate - self.buflen;
-            let take = space.min(extra.len() - i);
-            self.buf[self.buflen..self.buflen + take].copy_from_slice(&extra[i..i + take]);
-            self.buflen += take;
-            i += take;
+        self.absorb(extra);
+        // Pad: the pad byte at `buflen`, zeros up to the rate, then 0x80 on the last byte.
+        let pos = self.buflen;
+        if let Some(slot) = self.buf.get_mut(pos) {
+            *slot = self.pad;
         }
-        if self.buflen == self.rate {
-            self.xor_block();
-            keccak_f(&mut self.state);
-            self.buflen = 0;
-        }
-        self.buf[self.buflen] = self.pad;
-        for b in self.buf[self.buflen + 1..self.rate].iter_mut() {
+        for b in self
+            .buf
+            .iter_mut()
+            .take(self.rate)
+            .skip(pos.wrapping_add(1))
+        {
             *b = 0;
         }
-        self.buf[self.rate - 1] |= 0x80;
+        if let Some(last) = self.buf.get_mut(self.rate.wrapping_sub(1)) {
+            *last |= 0x80;
+        }
         self.xor_block();
         keccak_f(&mut self.state);
-        for k in 0..(self.rate / 8) {
-            self.squeeze_buf[8 * k..8 * k + 8].copy_from_slice(&self.state[k].to_le_bytes());
-        }
+        self.fill_squeeze_buf();
         self.squeeze_pos = 0;
         self.finalized = true;
     }
 
     fn squeeze(&mut self, out: &mut [u8]) {
-        let mut out = out;
-        while !out.is_empty() {
-            if self.squeeze_pos == self.rate {
+        for slot in out.iter_mut() {
+            if self.squeeze_pos >= self.rate {
                 keccak_f(&mut self.state);
-                for k in 0..(self.rate / 8) {
-                    self.squeeze_buf[8 * k..8 * k + 8]
-                        .copy_from_slice(&self.state[k].to_le_bytes());
-                }
+                self.fill_squeeze_buf();
                 self.squeeze_pos = 0;
             }
-            let avail = self.rate - self.squeeze_pos;
-            let take = avail.min(out.len());
-            out[..take]
-                .copy_from_slice(&self.squeeze_buf[self.squeeze_pos..self.squeeze_pos + take]);
-            self.squeeze_pos += take;
-            out = &mut out[take..];
+            *slot = self.squeeze_buf.get(self.squeeze_pos).copied().unwrap_or(0);
+            self.squeeze_pos = self.squeeze_pos.wrapping_add(1);
         }
     }
 
@@ -247,7 +242,7 @@ impl Keccak {
         self.finalized = false;
         if self.prefix_len > 0 {
             let p = self.prefix;
-            self.absorb(&p[..self.prefix_len]);
+            self.absorb(p.get(..self.prefix_len).unwrap_or(&[]));
         }
     }
 }
