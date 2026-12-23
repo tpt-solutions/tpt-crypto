@@ -634,6 +634,20 @@ mod bls {
     mod tests {
         use super::*;
 
+        /// RFC 9380 F.2: the SSWU output y must satisfy `sgn0(y) == sgn0(u)`.
+        /// Inputs with both components odd make `sgn0(u) = 1`, so every case where
+        /// `y` starts with sign 1 is a flip decision (the `(1,1)` case).
+        #[test]
+        fn sswu_g2_output_sign_matches_input_sign() {
+            let k = SswuG2::new();
+            for i in 0u64..256 {
+                let u = Fp2::new(Fp::from_u64(2 * i + 1), Fp::from_u64(2 * i + 3));
+                assert_eq!(sgn0_fp2(&u), 1, "test input must have sgn0 1");
+                let (_, y) = sswu_g2(&u, &k);
+                assert_eq!(sgn0_fp2(&y), sgn0_fp2(&u), "i={i}");
+            }
+        }
+
         #[test]
         fn fast_g2_map_matches_reference() {
             let k = SswuG2::new();
