@@ -1059,6 +1059,7 @@ version = "0.1.0"
 dependencies = [
  "crabgrind",
  "hex",
+ "no-panic",
  "proptest",
  "tpt-crypto-aead",
  "tpt-crypto-core",

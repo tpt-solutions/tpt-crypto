@@ -129,7 +129,7 @@ fn j_parts(a: &[u8], b: &[u8]) -> [u8; 32] {
 pub fn check_encaps_key<P: MlKemParams>(pk: &[u8]) -> Result<(), Error> {
     let (_, t_hat) = pke::decode_pk::<P>(pk)?;
     let in_range = t_hat
-        .vec
+        .polys()
         .iter()
         .all(|poly| poly.iter().all(|&c| (0..crate::poly::Q).contains(&c)));
     if in_range {
@@ -226,7 +226,7 @@ pub fn decapsulate<P: MlKemParams>(sk: &DecapsKey, ct: &[u8]) -> Result<SharedSe
     if ct.len() != P::CT_LEN {
         return Err(Error::InvalidCiphertext);
     }
-    let (dk_pke, pk, h, z) = split_sk::<P>(sk);
+    let (dk_pke, pk, h, z) = split_sk::<P>(sk)?;
     let s_hat = pke::decode_poly_vec_12::<P>(dk_pke)?;
 
     let (rho, t_hat) = pke::decode_pk::<P>(pk)?;
@@ -238,25 +238,31 @@ pub fn decapsulate<P: MlKemParams>(sk: &DecapsKey, ct: &[u8]) -> Result<SharedSe
     let mut r_prime = [0u8; 32];
     r_prime.copy_from_slice(&g[32..]);
 
-    let ct_prime = pke::kpke_encrypt::<P>(&rho, &t_hat, &m_prime, &r_prime);
-
-    // Constant-time comparison of the recomputed ciphertext with the input.
-    let eq = ct_eq_bytes(&ct_prime, ct);
+    // Re-encrypt into a stack buffer (no heap), then compare in constant time.
+    let mut ct_prime = [0u8; pke::MAX_CT_LEN];
+    pke::kpke_encrypt_into::<P>(&rho, &t_hat, &m_prime, &r_prime, &mut ct_prime);
+    let eq = ct_eq_bytes(ct_prime.get(..P::CT_LEN).unwrap_or(&[]), ct);
     let reject = j_parts(z, ct);
 
     Ok(ct_select_array(eq, k_prime, reject))
 }
 
+/// The four components of a decapsulation key: `(dk_PKE, ek, H(ek), z)`.
+type SkParts<'a> = (&'a [u8], &'a [u8], &'a [u8], &'a [u8]);
+
 /// Split a secret key `dk = dk_PKE ‖ ek ‖ H(ek) ‖ z` into its four components.
-fn split_sk<P: MlKemParams>(sk: &DecapsKey) -> (&[u8], &[u8], &[u8], &[u8]) {
-    let b = &sk.bytes;
-    let dk_len = 384 * P::K;
-    let ek_off = dk_len;
-    let h_off = ek_off + P::PK_LEN;
-    (
-        &b[..dk_len],
-        &b[ek_off..h_off],
-        &b[h_off..h_off + 32],
-        &b[h_off + 32..h_off + 64],
-    )
+///
+/// `DecapsKey::bytes` is a public field, so the length is checked here rather than
+/// assumed. A short key returns [`Error::InvalidLength`] instead of panicking.
+fn split_sk<P: MlKemParams>(sk: &DecapsKey) -> Result<SkParts<'_>, Error> {
+    // `split_at_checked` returns `None` instead of panicking, so no index can fail here.
+    let short = || Error::InvalidLength;
+    let (dk_pke, rest) = sk.bytes.split_at_checked(384 * P::K).ok_or_else(short)?;
+    let (pk, rest) = rest.split_at_checked(P::PK_LEN).ok_or_else(short)?;
+    let (h, rest) = rest.split_at_checked(32).ok_or_else(short)?;
+    let (z, rest) = rest.split_at_checked(32).ok_or_else(short)?;
+    if !rest.is_empty() {
+        return Err(Error::InvalidLength);
+    }
+    Ok((dk_pke, pk, h, z))
 }

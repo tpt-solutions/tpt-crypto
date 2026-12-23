@@ -81,23 +81,72 @@ const ZETAS: [i32; 128] = [
 // NTT / inverse NTT / base multiplication
 // ---------------------------------------------------------------------------
 
+/// `(index, item)` pairs with a wrapping counter. `Iterator::enumerate` keeps an
+/// overflow-checked counter, which adds a panic path to every loop that uses it.
+#[inline]
+pub(crate) fn indexed<I: Iterator>(iter: I) -> impl Iterator<Item = (usize, I::Item)> {
+    let mut idx = 0usize;
+    iter.map(move |item| {
+        let pair = (idx, item);
+        idx = idx.wrapping_add(1);
+        pair
+    })
+}
+
+/// Twiddle factor `ZETAS[k]`. Every caller passes `k < 128` by construction; an
+/// out-of-range index yields `0` instead of panicking.
+#[inline]
+fn zeta_at(k: usize) -> i32 {
+    ZETAS.get(k).copied().unwrap_or(0)
+}
+
+/// Forward butterfly on `r[j]` and `r[j + len]`. Out-of-range positions are skipped
+/// rather than panicking. Positions are public, so the skip is not a secret branch.
+#[inline]
+fn ct_butterfly(r: &mut Poly, j: usize, len: usize, zeta: i32) {
+    let hi_at = j.wrapping_add(len);
+    if let (Some(&lo), Some(&hi)) = (r.get(j), r.get(hi_at)) {
+        let t = fqmul(zeta, hi);
+        if let Some(slot) = r.get_mut(hi_at) {
+            *slot = lo.wrapping_sub(t);
+        }
+        if let Some(slot) = r.get_mut(j) {
+            *slot = lo.wrapping_add(t);
+        }
+    }
+}
+
+/// Inverse butterfly on `r[j]` and `r[j + len]`. See [`ct_butterfly`].
+#[inline]
+fn ct_inv_butterfly(r: &mut Poly, j: usize, len: usize, zeta: i32) {
+    let hi_at = j.wrapping_add(len);
+    if let (Some(&t), Some(&hi)) = (r.get(j), r.get(hi_at)) {
+        if let Some(slot) = r.get_mut(j) {
+            *slot = freeze(t.wrapping_add(hi));
+        }
+        if let Some(slot) = r.get_mut(hi_at) {
+            *slot = fqmul(zeta, hi.wrapping_sub(t));
+        }
+    }
+}
+
 /// In-place forward NTT. Input is canonical; output is in Montgomery form.
+///
+/// Counters wrap and every access is through `get`, so no step can panic. Release
+/// builds keep overflow checks on, which would otherwise add a panic path to each
+/// counter update.
 pub fn ntt(r: &mut Poly) {
     let mut k = 1usize;
     let mut len = 128usize;
     while len >= 2 {
         let mut start = 0usize;
         while start < N {
-            let zeta = ZETAS[k];
-            k += 1;
-            let mut j = start;
-            while j < start + len {
-                let t = fqmul(zeta, r[j + len]);
-                r[j + len] = r[j].wrapping_sub(t);
-                r[j] = r[j].wrapping_add(t);
-                j += 1;
+            let zeta = zeta_at(k);
+            k = k.wrapping_add(1);
+            for j in start..start.wrapping_add(len) {
+                ct_butterfly(r, j, len, zeta);
             }
-            start += 2 * len;
+            start = start.wrapping_add(len << 1);
         }
         len >>= 1;
     }
@@ -118,16 +167,12 @@ pub fn invntt_tomont(r: &mut Poly) {
     while len <= 128 {
         let mut start = 0usize;
         while start < N {
-            let zeta = ZETAS[k];
-            k -= 1;
-            let mut j = start;
-            while j < start + len {
-                let t = r[j];
-                r[j] = freeze(t.wrapping_add(r[j + len]));
-                r[j + len] = fqmul(zeta, r[j + len].wrapping_sub(t));
-                j += 1;
+            let zeta = zeta_at(k);
+            k = k.wrapping_sub(1);
+            for j in start..start.wrapping_add(len) {
+                ct_inv_butterfly(r, j, len, zeta);
             }
-            start += 2 * len;
+            start = start.wrapping_add(len << 1);
         }
         len <<= 1;
     }
@@ -142,17 +187,30 @@ pub fn invntt_tomont(r: &mut Poly) {
 /// Mirrors the reference `poly_basemul_montgomery`: for each group of four
 /// coefficients the first pair uses `zetas[64+i]`, the second uses its negation.
 pub fn poly_basemul(r: &mut Poly, a: &Poly, b: &Poly) {
-    for i in 0..N / 4 {
-        let zeta = ZETAS[64 + i];
+    // Walk the polynomials in groups of four. `chunks_exact` and `try_from` keep the
+    // groups in range without indexing.
+    for (i, ((ac, bc), rc)) in indexed(
+        a.chunks_exact(4)
+            .zip(b.chunks_exact(4))
+            .zip(r.chunks_exact_mut(4)),
+    ) {
+        let (Ok(&[a0, a1, a2, a3]), Ok(&[b0, b1, b2, b3]), Ok(rr)) = (
+            <&[i32; 4]>::try_from(ac),
+            <&[i32; 4]>::try_from(bc),
+            <&mut [i32; 4]>::try_from(rc),
+        ) else {
+            continue;
+        };
+        let zeta = zeta_at(64usize.wrapping_add(i));
         // First pair: coefficients [4i, 4i+1].
-        let t = fqmul(fqmul(a[4 * i + 1], b[4 * i + 1]), zeta);
-        r[4 * i] = t.wrapping_add(fqmul(a[4 * i], b[4 * i]));
-        r[4 * i + 1] = fqmul(a[4 * i], b[4 * i + 1]).wrapping_add(fqmul(a[4 * i + 1], b[4 * i]));
+        let t = fqmul(fqmul(a1, b1), zeta);
+        rr[0] = t.wrapping_add(fqmul(a0, b0));
+        rr[1] = fqmul(a0, b1).wrapping_add(fqmul(a1, b0));
         // Second pair: coefficients [4i+2, 4i+3] with `-zeta`.
-        let z2 = -zeta;
-        let t = fqmul(fqmul(a[4 * i + 3], b[4 * i + 3]), z2);
-        r[4 * i + 2] = t.wrapping_add(fqmul(a[4 * i + 2], b[4 * i + 2]));
-        r[4 * i + 3] = fqmul(a[4 * i + 2], b[4 * i + 3]).wrapping_add(fqmul(a[4 * i + 3], b[4 * i + 2]));
+        let z2 = zeta.wrapping_neg();
+        let t = fqmul(fqmul(a3, b3), z2);
+        rr[2] = t.wrapping_add(fqmul(a2, b2));
+        rr[3] = fqmul(a2, b3).wrapping_add(fqmul(a3, b2));
     }
 }
 
@@ -217,14 +275,21 @@ pub fn poly_sub(a: &Poly, b: &Poly) -> Poly {
 
 /// `Compress_q(x, d)`: round `x` to `d` bits, returning a value in `[0, 2^d)`.
 pub fn compress(x: i32, d: usize) -> i32 {
+    // `d` is at most 11 in ML-KEM. The wrapping shifts equal the plain shifts for
+    // any `d < 32` and never panic.
     let x = freeze(x);
-    let shifted = x << d;
-    (shifted.wrapping_add(Q / 2) / Q) & ((1i32 << d) - 1)
+    let shifted = x.wrapping_shl(d as u32);
+    (shifted.wrapping_add(Q / 2) / Q) & 1i32.wrapping_shl(d as u32).wrapping_sub(1)
 }
 
 /// `Decompress_q(y, d)`: recover a `q`-wide coefficient from a `d`-bit value.
 pub fn decompress(y: i32, d: usize) -> i32 {
-    let v = ((y * Q + (1i32 << (d - 1))) >> d) % Q;
+    // `d` is at most 11 in ML-KEM; wrapping ops equal the plain ones for these
+    // values and cannot panic.
+    let scaled = y
+        .wrapping_mul(Q)
+        .wrapping_add(1i32.wrapping_shl((d.wrapping_sub(1)) as u32));
+    let v = scaled.wrapping_shr(d as u32) % Q;
     freeze(v)
 }
 
@@ -284,6 +349,16 @@ mod tests {
             r[i] = freeze(c as i32);
         }
         r
+    }
+
+    #[test]
+    fn poly_frommont_canonicalises_negative_input() {
+        // `poly_frommont` is specified to return canonical residues in [0, Q).
+        // The NTT path only feeds it canonical values, so test it directly with
+        // a negative coefficient, which must map to `Q - 5`.
+        let mut r = [-5i32; N];
+        poly_frommont(&mut r);
+        assert!(r.iter().all(|&c| c == Q - 5), "got {:?}", &r[..4]);
     }
 
     #[test]

@@ -35,6 +35,8 @@ alloc = ["tpt-crypto-core/alloc", "tpt-crypto-hash/alloc", "tpt-crypto-aead/allo
 [dev-dependencies]
 hex = "0.4"
 proptest = "1"
+# no-panic: MIT OR Apache-2.0. Dev-only link-time check (tests/no_panic_decaps.rs).
+no-panic = "0.1"
 
 [package.metadata.docs.rs]
 all-features = true
