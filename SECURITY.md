@@ -71,8 +71,11 @@ No part of this workspace is machine-checked end to end. The checks that exist a
 - **Known-answer and property tests**, mutation testing (`cargo mutants`) for test strength.
 - **Link-time panic-freedom** (`#[no_panic]`, release builds only): the Ed25519 point,
   key and signature parsers, the SPKI/PKCS#8 and ECDSA DER parsers, and the AEAD tag
-  parser. Not covered: the ML-KEM decapsulation path (see `todo.md`), and any
-  decoder that allocates. Checked by the `no_panic` probe tests in CI.
+  parser, and ML-KEM-768 decapsulation (`no_panic_decaps`). The decapsulation path has no
+  heap allocation and no checked arithmetic that can panic: its NTT, packing, hashing and
+  decoding helpers are covered by `no_panic_kem_pieces`. Not covered: ML-KEM-512 and
+  ML-KEM-1024 (the code is generic over the parameter set, but no probe runs for them), and
+  any decoder that allocates. Checked by the `no_panic` probe tests in CI.
 
 The formal claims stop at the Rust source and LLVM semantics. Anything below that
 (the code generated for the target machine, microarchitecture, the compiler's

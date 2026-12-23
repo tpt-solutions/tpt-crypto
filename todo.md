@@ -1268,6 +1268,23 @@ Windows support). Honest labels: "exhaustively verified over a bounded domain" a
       and the `w_to_affine` early `None` for the point at infinity (part of the `Option` API; an
       infinity result from a secret scalar still reveals itself). Tests, clippy and ct-asm: pass.
       Scalar-mul ctgrind re-run after the change: 0 errors (WSL Valgrind).
+- [x] ML-KEM-768 decapsulation is no-panic (`-kem`, 2026-12-23). Probe `no_panic_decaps`
+      (release, link-time) passes; pieces in `no_panic_kem_pieces`. What it took: `split_sk` and
+      the key length check return `InvalidLength` (`DecapsKey::bytes` is a public field, so the
+      length is not assumed); `PolyVec` is an inline `[Poly; 4]` with a live length `k` (a `Vec`
+      allocation has a panic path); decode, pack, unpack, NTT, basemul and compress/decompress use
+      `get`/`chunks_exact`/`split_at_checked`/`try_from` and wrapping counters (`overflow-checks`
+      adds a panic path to every checked `+`, `*`, `<<`, and to `Enumerate`); the Keccak sponge
+      absorbs and squeezes byte by byte through `get_mut`/`get`; decapsulation re-encrypts into a
+      stack buffer (`kpke_encrypt_into`, `MAX_CT_LEN` = 1568). Tests: 23 KEM tests, all workspace
+      tests, sha3 and KEM KATs pass. Memcheck ctgrind decaps (rejection and valid paths): 0 errors.
+      **Cost and open items:** (a) the rewrite changed the report-only jump counts. The gate
+      baselines were re-set (`xtask/src/main.rs`, 2026-12-23) on the strength of the memcheck result
+      and the public-position bounds checks, not a per-site triage: the new `jb`/`jbe`/`jne` sites are
+      still unclassified. (b) Only ML-KEM-768 is probed; 512 and 1024 share the generic code but have
+      no probe. (c) `kpke_encrypt` and `pack_bits` now drop out-of-range writes silently (never
+      reached: callers size the buffers from the parameter set). (d) The key-length check is stricter
+      than before: a decapsulation key with trailing bytes is rejected.
 - [x] `ct-asm:` evidence kind in `specs/*.spec`: `ct-asm: <pkg> <probe-target>` runs the
       strict binary scan for that target. Wired into `ct_select.spec` (ct_asm_probe) and
       `aead_tag_verify.spec` (aead_asm_probe). `cargo xtask verify`: 14 verified, 0 failed.
@@ -1350,6 +1367,33 @@ Windows support). Honest labels: "exhaustively verified over a bounded domain" a
       tests against a `u128` reference (`adc`, `sbb`, `widening_mul`, `select`). Rerun:
       `ct.rs` 38 caught, 0 missed (62 mutants). `limb.rs`: 2 missed, both equivalent: `|` vs `^`
       on the two carry/borrow bits in `adc` and `sbb`, which cannot both be 1.
+- [x] `-kem` rewritten code (`-kem::poly`, `-kem::pke`, 2026-12-23): 222 mutants, 200 caught,
+      2 timeouts, 16 unviable, 4 missed. Three are equivalent: `poly_tomsg` `/`→`%` (the
+      quotient and remainder have the same parity because Q is odd), `decompress` `%Q`→`+Q`
+      (`freeze` reduces the sum), and one more `poly_tomsg` case. The real one, `poly_frommont`
+      →`()`, is killed by the new `poly_frommont_canonicalises_negative_input` (1/1 on rerun).
+      `-hash::sha3` (`sha3.rs`, 2026-12-23): first run 30 missed, mostly `reset` and
+      `finalize_xof_reset` replaced with `()`, plus CShake256/Kmac256 `update`. New
+      `tests/xof_reset.rs` (9 tests: reset/reuse vs fresh, `cSHAKE("","")` = SHAKE as an
+      oracle, KMAC built by hand from SP 800-185). Rerun on the targeted functions: 10 of 10
+      caught. Two remaining equivalent: `fill_squeeze_buf` `/`→`*` (the zip already caps
+      the copy) and `reset` `>`→`>=` (an empty prefix absorbs nothing). Not yet run: the full
+      `sha3.rs` after the new tests; `-curve`, `-sig`, `-aead` rewritten code.
+- [x] `-hash::sha3` full run after `xof_reset.rs` (2026-12-23): 198 mutants, 194 caught,
+      2 timeouts, 2 missed, both equivalent (`fill_squeeze_buf` `/`→`*`, `reset` `>`→`>=`).
+      `-curve` `edwards25519.rs` and `hash_to_curve.rs` (2026-12-23): first run 21 missed.
+      New tests: `tests/ed25519_canon.rs` (decompress round-trip for both x signs, RFC 8032
+      base-point encoding, scalar canonicality boundaries, scalar encode/reduce, the
+      Montgomery u = 9 map), `tests/expand_dst.rs` (255-byte DST used raw, from §5.3.1), and
+      the bls `sswu_g2_output_sign_matches_input_sign` unit test (RFC 9380 F.2 `sgn0(y) == sgn0(u)`).
+      The existing `fast_g2_map_matches_reference` did not catch the `sswu_g2` flip mutant
+      (`^`→`|`), which I confirmed by applying it by hand. The new test fails under it.
+      Rerun on the targeted functions: 51 caught, 4 unviable, 1 missed. The one missed,
+      `expand_message_xmd` `<`→`<=`, is equivalent in output (one extra zero-length copy; in
+      debug it overflows the `u8` block counter at ell = 255). Also equivalent: `fp_be_hex`
+      `|`→`^` (disjoint nibbles) and `sgn0_fp2` `|`→`^` (when c0 is zero, `sgn0(c0) = 0`, so
+      the two terms cannot both be 1). Not yet run: `montgomery25519.rs`, `bls12_381.rs`,
+      `weierstrass.rs`, and the `-sig` and `-aead` crates.
 - [ ] Triage survivors into new tests (done per survivor so far; `-hash::argon2`, `-hash::k12`, `-field` `ct.rs` and `limb.rs` done; `big.rs` done 2026-12-21: full run 213 mutants, 136 caught, 32 timeouts, 30 missed. New tests killed every targeted survivor except 5 that are equivalent: `shr_bits` `|`→`^`, `mul` `||`→`&&`, two `mul` carry-loop `k += 1` mutants (the carry loop runs once), and `reduce` `mbits - 1`→`mbits / 1` (the final correction still gives the right result; argued, not tested). `extension.rs` done 2026-12-21 with a new `tests/extension_props.rs` (24 tests: exact identities, inverses, pow, sqrt, encodings): 172 mutants, 101 caught, 9 missed, 7 timeouts. The 9 are equivalent or contract-equivalent: 3 `zero() -> Default` (derived `Default` is zero), 6 `enumerate` `|` -> `&`/`^` (the enumeration contract still holds), and `tonelli_shanks` `<` -> `<=` (the extra step is a no-op once `done`). `field.rs` done 2026-12-21 in three passes: a fast pass over 297 mutants (135 caught, 47 missed, 83 timeouts), a slow pass over the survivors with `field_props`, `field_tests` and the tower tests (116 mutants), and a targeted pass with the new `field_limbs.rs` and `field_ops.rs` files (77 mutants, 54 caught, 2 missed). The 2 remaining misses are equivalent (`from_bytes` `|`→`^` on disjoint bits, and `zero()` → `Default`, which is also zero). Timeouts (about 100 across the passes) are hangs in `mont_mul`, `pow`, `from_bytes` and the `from_u64`/`one` impls, and count as caught but are not strict evidence. Fast-path limitation: `mont_mul` loop bounds need the full suite, which takes about 2 min per mutant.)
       — 2026-11-12 attempt, not usable: `--cargo-arg=--lib` runs only the lib unit tests, which do not reach
       `mont_mul` (its tests are in `tests/`), so every mutant reports MISSED in 0s. Do not use `--lib` for files
