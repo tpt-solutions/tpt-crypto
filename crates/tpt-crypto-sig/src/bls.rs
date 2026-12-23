@@ -394,3 +394,49 @@ pub fn proof_of_possession(sk: &SecretKey) -> Signature {
 pub fn verify_proof_of_possession(pk: &PublicKey, pop: &Signature) -> Result<()> {
     verify_with(pk, &pk.to_bytes(), pop, Ciphersuite::Pop)
 }
+
+/// Regression pins and direct tests added after the mutation run (2026-12-23).
+#[cfg(test)]
+mod mutation_followup_tests {
+    use super::*;
+
+    /// `keygen` of a fixed 32-byte IKM. A golden pin of this crate's own output, not an
+    /// independent KAT: it fails if `info()` or the `os2ip_mod_r` reduction changes.
+    const KEYGEN_PIN_IKM: [u8; 32] = [0x42; 32];
+    const KEYGEN_PIN_EXPECTED: &str =
+        "68d929dfe306ef0e7123207c968432d7d7e9f1628a172b525b589607d587cfc0";
+
+    #[test]
+    fn keygen_regression_pin() {
+        let sk = SecretKey::keygen(&KEYGEN_PIN_IKM).expect("32-byte IKM is accepted");
+        let got = hex_str(sk.sk.expose_secret());
+
+        assert_eq!(got, KEYGEN_PIN_EXPECTED, "actual pin: {got}");
+    }
+
+    #[test]
+    fn debug_output_is_exact_and_redacts_the_secret() {
+        let sk = SecretKey::keygen(&KEYGEN_PIN_IKM).expect("keygen");
+        assert_eq!(format!("{sk:?}"), "SecretKey(..)");
+        let pk = sk.public_key();
+        assert_eq!(
+            format!("{pk:?}"),
+            format!("PublicKey({})", hex::encode(pk.to_bytes()))
+        );
+        let sig = sign(&sk, b"msg");
+        assert_eq!(
+            format!("{sig:?}"),
+            format!("Signature({})", hex::encode(&sig.to_bytes()[..8]))
+        );
+    }
+
+    #[test]
+    fn aug_suite_signs_and_verifies_over_pk_and_message() {
+        let sk = SecretKey::keygen(&KEYGEN_PIN_IKM).expect("keygen");
+        let pk = sk.public_key();
+        let sig = sign_with(&sk, b"msg", Ciphersuite::Aug);
+        assert!(verify_with(&pk, b"msg", &sig, Ciphersuite::Aug).is_ok());
+        // The same signature is not valid under the basic (message-only) scheme.
+        assert!(verify_with(&pk, b"msg", &sig, Ciphersuite::Basic).is_err());
+    }
+}

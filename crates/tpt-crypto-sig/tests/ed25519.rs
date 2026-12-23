@@ -118,3 +118,17 @@ fn small_order_key_and_commitment_are_rejected() {
         .verify(b"msg", &Signature::from_bytes(identity_r))
         .is_err());
 }
+
+#[test]
+fn small_order_public_key_is_invalid_encoding() {
+    // Mutation-run follow-up (2026-12-23). y = 1, x = 0 is the identity point: it
+    // decompresses, so `from_bytes` accepts it, and `verify` must reject it as a key.
+    let mut identity = [0u8; 32];
+    identity[0] = 1;
+    let vk = VerifyingKey::from_bytes(&identity).expect("identity decompresses");
+    let sig = Signature::from_bytes([0u8; 64]);
+    assert_eq!(
+        vk.verify(b"msg", &sig),
+        Err(tpt_crypto_core::Error::InvalidEncoding)
+    );
+}

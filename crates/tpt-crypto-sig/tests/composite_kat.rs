@@ -128,3 +128,19 @@ fn signature_round_trips_through_bytes() {
     let s = Signature::from_bytes(&field("s")).unwrap();
     assert_eq!(s.0.as_slice(), field("s").as_slice());
 }
+
+#[test]
+fn context_limit_is_inclusive_at_ctx_max() {
+    // Mutation-run follow-up (2026-12-23): exactly CTX_MAX bytes is allowed.
+    let sk = composite::keygen_from_seeds(&[7u8; 32], &[9u8; 32]);
+    let at_max = vec![0u8; composite::CTX_MAX];
+    assert!(
+        composite::sign(&sk, &at_max, b"m").is_ok(),
+        "CTX_MAX bytes is allowed"
+    );
+    let over = vec![0u8; composite::CTX_MAX + 1];
+    assert!(
+        composite::sign(&sk, &over, b"m").is_err(),
+        "CTX_MAX + 1 is rejected"
+    );
+}

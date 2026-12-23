@@ -303,3 +303,29 @@ mod tests {
         assert_eq!(sign(&sk, &long_ctx, b"m").err(), Some(Error::InvalidLength));
     }
 }
+
+/// Unit tests for the error mapping (mutation-run follow-up, 2026-12-23).
+#[cfg(test)]
+mod map_error_tests {
+    use super::*;
+
+    #[test]
+    fn sig_errors_map_to_their_core_counterparts() {
+        assert!(matches!(
+            map_sig_error(crate::Error::InvalidLength),
+            Error::InvalidLength
+        ));
+        assert!(matches!(
+            map_sig_error(crate::Error::Verification),
+            Error::Verification
+        ));
+        assert!(matches!(
+            map_sig_error(crate::Error::RngFailure),
+            Error::RngFailure
+        ));
+        assert!(matches!(
+            map_sig_error(crate::Error::InvalidEncoding),
+            Error::InvalidEncoding
+        ));
+    }
+}
