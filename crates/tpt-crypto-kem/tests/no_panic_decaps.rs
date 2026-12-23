@@ -4,6 +4,9 @@
 //! of the annotated function or anything it calls. Release builds only:
 //! `cargo test --release -p tpt-crypto-kem --test no_panic_decaps`.
 #![cfg(not(debug_assertions))]
+// `#[no_panic]` expands to wrapper items that do not inherit the doc comments
+// below, so `missing_docs` (denied by CI's `-D warnings`) fires on them.
+#![allow(missing_docs)]
 
 use tpt_crypto_kem::ml_kem::{decapsulate, DecapsKey, MlKem768};
 
