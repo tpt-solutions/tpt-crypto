@@ -220,6 +220,9 @@ jobs:
           cargo test --release
           -p tpt-crypto-curve -p tpt-crypto-sig -p tpt-crypto-aead
           --test no_panic_decoders
+      - run: >-
+          cargo test --release -p tpt-crypto-kem
+          --test no_panic_decaps --test no_panic_kem_pieces
 
   audit:
     name: cargo-audit
