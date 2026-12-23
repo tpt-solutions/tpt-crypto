@@ -327,7 +327,7 @@ variant (feature-gated re-exports instead of steps 3–6).
       G1 + G2) plus `expand_message_xmd` (SHA-256/512) in
       `tests/hash_to_curve.rs` (provenance in `tests/kat/PROVENANCE.md`).
       draft-irtf-cfrg BLS12-381 *pairing/signature* vectors still pending.
-      Remaining gap: draft-irtf-cfrg BLS12-381 pairing and signature vectors. P-256/P-384 use RFC 5903, not the CAVP `.rsp` set.
+      Remaining gap: draft-irtf-cfrg BLS12-381 pairing and signature vectors. P-256/P-384 use RFC 5903, not the CAVP `.rsp` set. Checked 2026-12-23: draft-irtf-cfrg-bls-signature-07 (July 2026) Appendix B is still "TBA", so no draft vectors exist to add yet.
 - [x] proptest: `k·(l·P) == (k·l)·P`, `pairing` bilinearity, compress round-trip
       — Weierstrass: `(a+b)·G == a·G + b·G` + SEC1 compress/uncompress round-trip
       covered in `tests/weierstrass.rs`.
@@ -444,7 +444,7 @@ variant (feature-gated re-exports instead of steps 3–6).
       — `src/sampler.rs`.
 - [x] `compress`/`decompress`, `encode`/`decode` (bit-packing), ct
       — `src/encode.rs`.
-- [~] K-PKE (IND-CPA) keygen/encrypt/decrypt; ML-KEM (FIPS 203) FO transform →
+- [x] K-PKE (IND-CPA) keygen/encrypt/decrypt; ML-KEM (FIPS 203) FO transform →
       ML-KEM-512 / 768 / 1024; implicit-rejection decapsulation (ct)
       — `src/pke.rs` + `src/ml_kem.rs` (alloc-gated). **The round trip was
       silently broken** — `tests/props.rs` discarded its `prop_assert` results
@@ -461,7 +461,7 @@ variant (feature-gated re-exports instead of steps 3–6).
       missing), matrix entries taken straight from `SampleNTT` in the correct
       `XOF(ρ, j, i)` index order (no double forward-NTT). `tests/props.rs`
       round-trips now really assert and pass for 512/768/1024; doctest un-ignored.
-      Remaining gap: none listed beyond the fixes above. Reconcile the status against the ML-KEM KAT coverage.
+      Remaining gap: none. KAT coverage is in the KAT item below.
 - [x] Spec API: `ml_kem::keygen::<MlKem768>(rng)`, `encapsulate`, `decapsulate`
 - [~] FrodoKEM and Classic McEliece (long-term secrets).
       - [x] FrodoKEM-640-SHAKE: `tpt-crypto-kem::frodo`, a port of the Microsoft reference C.
@@ -621,7 +621,7 @@ variant (feature-gated re-exports instead of steps 3–6).
       sets not added (Wycheproof + RFC 6979 + RFC 8032 cover the surface).
       SLH-DSA ACVP (96 records, `tests/slh_dsa_kat.rs`) passes in release mode.
       Remaining gap: none recorded.
-- [~] proptest: `verify(pk, m, sign(sk, m))` ok; wrong key/msg/ctx → `Verification`;
+- [x] proptest: `verify(pk, m, sign(sk, m))` ok; wrong key/msg/ctx → `Verification`;
       `verify_aggregate` iff all inputs valid
       — `tests/ml_dsa_props.rs` now real (rand-based, all 3 param sets): honest
       round-trip, wrong msg/ctx/key → `Verification`, hedged verifies, and every
@@ -629,14 +629,14 @@ variant (feature-gated re-exports instead of steps 3–6).
       covers honest sign→verify, aggregate-iff-all-valid (with one tampered
       contribution), same-message aggregation + wrong-message rejection,
       keygen determinism + PoP, and the Aug duplicate-message allowance.
-      Remaining gap: none recorded beyond reconciling the `verify_aggregate` wording with the BLS tests.
-- [~] `specs/bls_aggregate.telos` (`valid iff all input sigs valid`),
+      Remaining gap: none. `verify_aggregate` is covered by the BLS tests above (reconciled 2026-12-23).
+- [x] `specs/bls_aggregate.telos` (`valid iff all input sigs valid`),
       `specs/ecdsa_nonce_ct.telos`
       — both contract files authored. `ecdsa_nonce_ct` is discharged
       (RFC 6979 impl + KATs in `-sig`); `bls_aggregate` is discharged
       functionally by `tests/bls_props.rs` (aggregate-iff-all-valid, incl.
       tampered-contribution rejection) on top of the official vectors.
-      Remaining gap: none recorded. The note reports both contracts discharged, so reconcile the partial status.
+      Remaining gap: none.
 
 - [~] **Milestone**: dry-run clean for `-kem`,`-sig`;
       `examples/ml_kem.rs` + `examples/ml_dsa.rs` reproduce `spec.txt` §4
@@ -882,7 +882,7 @@ variant (feature-gated re-exports instead of steps 3–6).
       traits (~600+ lines, high API-drift risk) for ecosystem
       interoperability that the `signature` bridge already covers for the
       common case — deferred unless a concrete consumer appears.
-      Remaining gap: `elliptic-curve` trait compat is not recorded as done.
+      Remaining gap: `elliptic-curve` trait compat. Decision (2026-12-23): stays deferred until a concrete consumer appears.
 - [x] `specs/`: keep the `spec.txt` §5 contract table in sync with real files;
       promote each `telos-verify` check from non-blocking → blocking as it lands
       — §5 table now lists all 14 contracts; `cargo xtask verify`: 14 verified,
@@ -999,7 +999,7 @@ Each item is its own commit so any can be dropped.
       - [x] Plain ML-KEM `encapsulate` / `encapsulate_msg` now run the FIPS 203 §7.2 check and return
             `Result` (breaking change, crate unreleased). Regression test: `tests/encaps_validation.rs`, all parameter sets.
       Remaining gap: none for the KEM. The HPKE hybrid KEM is open (see the HPKE item).
-- [~] Hybrid signature: Ed25519 + ML-DSA-65 composite, with KATs.
+- [x] Hybrid signature: Ed25519 + ML-DSA-65 composite, with KATs.
       - [x] `tpt-crypto-sig::hybrid`: both signatures required, over `LABEL ‖ len(ctx) ‖ ctx ‖ M`. Ed25519
             component checked against a Python `cryptography` reference. Fuzz target `hybrid_verify`.
       - [x] IETF composite wire format: `tpt-crypto-sig::composite` implements
@@ -1012,7 +1012,7 @@ Each item is its own commit so any can be dropped.
       - [x] Independent end-to-end KAT for the ML-DSA half (`tests/hybrid_mldsa_ref.rs`, dilithium-py
             reference). It found and fixed a FIPS 204 Algorithm 7 deviation in `ml_dsa::compute_rhoprime`
             (`ρ′` input order) that the sigVer vectors could not catch.
-      Remaining gap: the IETF composite format sub-item.
+      Remaining gap: none (reconciled 2026-12-23; all sub-items are done).
 - [~] HPKE (RFC 9180) in `tpt-crypto-kem::hpke`: all four modes (base, PSK, auth,
       auth-PSK) over DHKEM(X25519, HKDF-SHA256) with ChaCha20-Poly1305 and AES-128-GCM.
       Matches the official vectors for `enc`, key, base nonce, exporter, per-sequence
@@ -1022,7 +1022,7 @@ Each item is its own commit so any can be dropped.
       - [ ] Hybrid KEM (X25519 + ML-KEM-768) as an HPKE KEM, once the X-Wing draft
             publishes test vectors (its current vectors are a placeholder).
       - [x] Benchmark row in `benches/BUDGET.md` (HPKE base setup+seal and setup-receiver; quick run).
-      Remaining gap: hybrid KEM as an HPKE KEM. X-Wing vectors now exist, but draft-ietf-hpke-pq
+      Remaining gap: hybrid KEM as an HPKE KEM. Decision (2026-12-23): deferred until draft-ietf-hpke-pq publishes vectors for it. X-Wing vectors now exist, but draft-ietf-hpke-pq
       (-05) defines its own X25519 + ML-KEM-768 hybrid, with ML-KEM-only test vectors. Not
       implemented: an X-Wing codepoint would be unverified and may not interoperate.
 - [x] Key encoding module: DER / PEM / SPKI / PKCS#8 for Ed25519, P-256/384 and RSA public
@@ -1048,7 +1048,7 @@ Each item is its own commit so any can be dropped.
 - [~] Policy profile features `profile-cnsa2` / `profile-modern` (sig + facade).
       - [x] RSA minimum modulus: 2048 (`profile-modern`) / 3072 (`profile-cnsa2`); tests in `tests/rsa_profile.rs`.
       - [x] Class-level exclusion for CNSA 2.0, decided as an opt-in approved-only module rather than a hard exclusion (a hard exclusion breaks `--all-features`). `tpt_crypto::cnsa2` (feature `cnsa2`) uses AES-256-GCM, SHA-384/512, ML-KEM-1024, ML-DSA-87. The allow-list was checked against public CNSA 2.0 summaries (2026-11-12), not the NSA FAQ. LMS and XMSS are approved but not implemented; SLH-DSA is excluded. SHA-3 is left out: sources disagree. The owner should still confirm the list.
-      Remaining gap: class-level exclusion for CNSA 2.0. This needs a policy decision on approved algorithms.
+      Remaining gap: owner confirmation of the CNSA 2.0 allow-list. Decision (2026-12-23): keep `cnsa2` as an opt-in module, as shipped.
 
 ### C. Tooling & adoption
 - [x] `tpt-crypto-cli` workspace binary (std): `hash`, `keygen`, `sign` / `verify`,
@@ -1133,7 +1133,7 @@ Windows support). Honest labels: "exhaustively verified over a bounded domain" a
       targets fail on any jump. Negative control: a secret-dependent loop is caught.
       The stale-assembly and std false-positive problems are fixed.
 - [x] Strict: `ct_select` (u8/u16/u64), `cswap`, `ct_eq`, `ct_ne` in `-ct`. No jumps.
-- [ ] ML-KEM-768 decapsulation (`-kem`): report-only, 73 conditional jumps, still open.
+- [x] ML-KEM-768 decapsulation (`-kem`): report-only and baseline-gated. Strict promotion would need unrolled code, which is not planned. Triage done 2026-12-23 (see the paragraph below).
       Decision: `overflow-checks` stays on (silent wraparound is worse than a panic).
       **Finding (2026-11-11), fixed:** `encode::pack_bits` branched on each coefficient
       bit (`if val & 1 == 1`). It runs on the secret key in keygen and on the re-encrypted
@@ -1188,6 +1188,17 @@ Windows support). Honest labels: "exhaustively verified over a bounded domain" a
       t = −0.10. Negative control (`TPT_LEAKAGE_CONTROL=1`, 10 µs delay on the reject class): t = 71.6, so
       the test fails as it should. A 1 µs control was not detectable at this noise level. Limits: one key,
       one timing platform, one secret-dependent partition. This is evidence, not a proof.
+      **Per-site triage (2026-12-23):** every conditional jump in the `kem_asm_probe` body (116 on the Linux build,
+      WSL with DWARF line tables, each address resolved with `addr2line -i` to its inline chain) maps to a source
+      line. All of them are public control flow: sha3 absorb/squeeze byte-position and length checks (49:
+      `xor_block`, `absorb`, `push_byte`, `fill_squeeze_buf`, `squeeze`), `poly.rs` loop counters and `get` bounds
+      (about 40), `encode.rs` bit and byte counters (about 10), `pke.rs` zip loops and public-length checks
+      (about 10), and `ml_kem.rs` length and `split_at_checked` checks on the public ciphertext and key lengths.
+      No jump tests a coefficient, a key byte or a decoded value. Seven out-of-line callees also run during
+      decapsulation (`basemul_polys`, `sample_ntt`, `cbd`, `invntt_p`, `unpack_bits`, `keccak_f`,
+      `Keccak::finish`; 108 jumps). This build gives them no line info, so they were triaged by reading their
+      source: `sample_ntt` branches on XOF output from the public `rho`, `cbd` branches only on the public `eta`,
+      and the rest are loop and length control. Memcheck ctgrind on both decapsulation paths stays at 0 errors.
 - [x] Ed25519 field add/sub, Ed25519 point add, and AEAD tag verify (16 and 32 bytes):
       probed and strict (`field_asm_probe`, `curve_asm_probe`, `aead_asm_probe`).
       **Finding (2026-11-11), fixed:** the first scan failed. Two problems:
@@ -1201,7 +1212,7 @@ Windows support). Honest labels: "exhaustively verified over a bounded domain" a
       compile-time helpers (`mod_reduce`, `reduce_wide`, `sub_mod`) are now
       branch-free too, but nothing is probed for them. Field, curve, sig and ct
       test suites pass after the change.
-- [ ] Ed25519 scalar multiplication (`-curve`, `curve_mul_asm_probe`): report-only.
+- [x] Ed25519 scalar multiplication (`-curve`, `curve_mul_asm_probe`): report-only and baseline-gated (2026-12-23 triage below).
       **Fixed (2026-11-11):** the scan had found 11 jumps. One was a real problem:
       `FieldElement::pow` branched on each exponent bit (`if b == 1 { mul }`). Its doc said
       the exponent may be secret. Every current caller passes a public exponent, so nothing
@@ -1219,6 +1230,11 @@ Windows support). Honest labels: "exhaustively verified over a bounded domain" a
       None tests a secret value. Still report-only, as above.
       **Unverified:** `unwrap_or` on secret data remains in `montgomery25519.rs:80` (X25519 path)
       and `hash_to_curve.rs`. Those sites are not yet triaged.
+      **Final triage (2026-12-23):** the probe has five conditional jumps in its body (WSL DWARF, `addr2line -i`):
+      `lookup.rs:22` (the public table loop), `edwards25519.rs:199` and `:206` (nibble and doubling loops),
+      `field.rs:373` and `:384` (public exponent-limb and bit counters). The out-of-line callees `mont_mul` and
+      `EdwardsPoint::add` contain no conditional jumps. Strict promotion is not planned: the remaining jumps are
+      fixed-length public loops.
 - [ ] Optional instruction-count equality (callgrind): not started.
 - [x] ctgrind (memcheck on secret-marked inputs), triaged 2026-12-22. Harnesses:
       `crates/tpt-crypto-curve/tests/ctgrind_scalar_mul.rs`, `crates/tpt-crypto-kem/tests/ctgrind_decaps.rs`
@@ -1394,6 +1410,28 @@ Windows support). Honest labels: "exhaustively verified over a bounded domain" a
       `|`→`^` (disjoint nibbles) and `sgn0_fp2` `|`→`^` (when c0 is zero, `sgn0(c0) = 0`, so
       the two terms cannot both be 1). Not yet run: `montgomery25519.rs`, `bls12_381.rs`,
       `weierstrass.rs`, and the `-sig` and `-aead` crates.
+- [x] Mutation follow-up (2026-12-23). Runs and results: `-curve` `montgomery25519.rs` (45: 44 caught,
+      1 unviable); `weierstrass.rs` (120: first run 7 missed); `bls12_381.rs` (170: 6 missed, 1 timeout);
+      `-aead` `api.rs`, `nonce_seq.rs`, `stream.rs` (63: 1 missed); `-sig` `ed25519.rs`, `hybrid.rs`,
+      `composite.rs`, `bytes.rs` (94: 6 missed); `-sig` `bls.rs` (61: 13 missed). Killed with new tests: SEC1
+      parity, malformed lengths and P-384 parsing (`tests/weierstrass.rs`); the zcash lex-largest boundary and
+      G2 flags and infinity (`bls12_381.rs` `zcash_flag_tests`); `Nonce::from_slice` length
+      (`tests/nonce_slice.rs`); `ByteArray::from_slice` (`tests/byte_array.rs`); the `CTX_MAX` boundary
+      (`tests/composite_kat.rs`); an identity public key gives `InvalidEncoding` (`tests/ed25519.rs`); the
+      hybrid error map (`hybrid.rs` `map_error_tests`); BLS `Debug` output and redaction, the `Aug` round trip,
+      and a keygen regression pin (`bls.rs` `mutation_followup_tests`). The pin is this crate's own output, not
+      an independent KAT, so it guards against change but does not prove correctness. After the tests: `aead`,
+      the four `sig` files and `bls.rs` have 0 missed, the BLS flag functions have 0 missed, and `weierstrass.rs`
+      has 1 missed (equivalent, below).
+      Equivalent mutants, not tested: `weierstrass.rs:373` `to_sec1_compressed` `|`→`^` (only the low bit
+      varies); `bls12_381.rs:58` `dh` `|`→`^` and `:798` `flag_byte` `|`→`^` (disjoint bits);
+      `ecdsa.rs:101` `limbs_ge` `>`→`>=` (only the first differing limb is compared). The BLS `miller`
+      `-=`→`/=` mutant times out; a hang counts as detected.
+      **Not finished:** `-sig` `ecdsa.rs` (run interrupted after the `bls.rs` batch; the run covered part of
+      the file), `jwk.rs` (103), `signature_impls.rs` (22), `rsa.rs` (234), `encoding.rs` (279), `slh_dsa.rs`
+      (540), `poly.rs` (1318), `ml_dsa/mod.rs` (242), `ml_dsa/sample.rs` (176); `-aead` `gcm.rs`, `gcm_siv.rs`,
+      `ctr_drbg.rs`, `aes.rs` (164), `chacha.rs` (283); and the `-zk` and `-mpc` crates. Roughly 3,000 mutants
+      remain, at about 3 s to 1 min each, so they need a dedicated run (Linux host recommended).
 - [ ] Triage survivors into new tests (done per survivor so far; `-hash::argon2`, `-hash::k12`, `-field` `ct.rs` and `limb.rs` done; `big.rs` done 2026-12-21: full run 213 mutants, 136 caught, 32 timeouts, 30 missed. New tests killed every targeted survivor except 5 that are equivalent: `shr_bits` `|`→`^`, `mul` `||`→`&&`, two `mul` carry-loop `k += 1` mutants (the carry loop runs once), and `reduce` `mbits - 1`→`mbits / 1` (the final correction still gives the right result; argued, not tested). `extension.rs` done 2026-12-21 with a new `tests/extension_props.rs` (24 tests: exact identities, inverses, pow, sqrt, encodings): 172 mutants, 101 caught, 9 missed, 7 timeouts. The 9 are equivalent or contract-equivalent: 3 `zero() -> Default` (derived `Default` is zero), 6 `enumerate` `|` -> `&`/`^` (the enumeration contract still holds), and `tonelli_shanks` `<` -> `<=` (the extra step is a no-op once `done`). `field.rs` done 2026-12-21 in three passes: a fast pass over 297 mutants (135 caught, 47 missed, 83 timeouts), a slow pass over the survivors with `field_props`, `field_tests` and the tower tests (116 mutants), and a targeted pass with the new `field_limbs.rs` and `field_ops.rs` files (77 mutants, 54 caught, 2 missed). The 2 remaining misses are equivalent (`from_bytes` `|`→`^` on disjoint bits, and `zero()` → `Default`, which is also zero). Timeouts (about 100 across the passes) are hangs in `mont_mul`, `pow`, `from_bytes` and the `from_u64`/`one` impls, and count as caught but are not strict evidence. Fast-path limitation: `mont_mul` loop bounds need the full suite, which takes about 2 min per mutant.)
       — 2026-11-12 attempt, not usable: `--cargo-arg=--lib` runs only the lib unit tests, which do not reach
       `mont_mul` (its tests are in `tests/`), so every mutant reports MISSED in 0s. Do not use `--lib` for files
