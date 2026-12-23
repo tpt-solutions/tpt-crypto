@@ -104,3 +104,65 @@ fn p384_rfc5903_ecdh() {
     let (sx, _) = affine_xy(&s_ir);
     assert_eq!(hex::encode(&sx), shared_x);
 }
+
+// ---------------------------------------------------------------- SEC1 parsing
+//
+// Added after the mutation run (2026-12-23): these kill the `from_sec1` survivors.
+
+/// Both compressed tags on one curve: `G` and `-G` have opposite y-parity, so their
+/// encodings must differ in the tag, and each must parse back to its own point.
+/// The uncompressed encoding must round-trip too.
+fn check_sec1_both_parities<C: WeierstrassParams>(g: ProjectivePoint<C>) {
+    let n = C::FIELD_BYTES;
+    let neg = g.neg();
+    let mut enc_g = vec![0u8; 1 + n];
+    let mut enc_n = vec![0u8; 1 + n];
+    g.to_sec1_compressed(&mut enc_g).unwrap();
+    neg.to_sec1_compressed(&mut enc_n).unwrap();
+    assert_ne!(
+        enc_g[0], enc_n[0],
+        "G and -G must carry opposite parity tags"
+    );
+    let back_g = ProjectivePoint::<C>::from_sec1(&enc_g).expect("parse compressed G");
+    let back_n = ProjectivePoint::<C>::from_sec1(&enc_n).expect("parse compressed -G");
+    assert!(back_g.ct_eq(&g).into_bool());
+    assert!(back_n.ct_eq(&neg).into_bool());
+
+    let mut unc = vec![0u8; 1 + 2 * n];
+    g.to_sec1_uncompressed(&mut unc).unwrap();
+    let back_u = ProjectivePoint::<C>::from_sec1(&unc).expect("parse uncompressed G");
+    assert!(back_u.ct_eq(&g).into_bool());
+}
+
+/// Wrong lengths and a tag that does not match the buffer length are rejected.
+fn check_sec1_rejects_bad_lengths<C: WeierstrassParams>(g: ProjectivePoint<C>) {
+    let n = C::FIELD_BYTES;
+    let mut unc = vec![0u8; 1 + 2 * n];
+    g.to_sec1_uncompressed(&mut unc).unwrap();
+    assert!(ProjectivePoint::<C>::from_sec1(&unc[..unc.len() - 1]).is_none());
+    let mut long = unc.clone();
+    long.push(0);
+    assert!(ProjectivePoint::<C>::from_sec1(&long).is_none());
+    let mut comp = vec![0u8; 1 + n];
+    g.to_sec1_compressed(&mut comp).unwrap();
+    assert!(ProjectivePoint::<C>::from_sec1(&comp[..n]).is_none());
+    let mut long_c = comp.clone();
+    long_c.push(0);
+    assert!(ProjectivePoint::<C>::from_sec1(&long_c).is_none());
+    // An uncompressed tag on a compressed-length buffer is not a point.
+    let mut wrong_tag = comp.clone();
+    wrong_tag[0] = 0x04;
+    assert!(ProjectivePoint::<C>::from_sec1(&wrong_tag).is_none());
+}
+
+#[test]
+fn sec1_both_parities_and_formats_p256_p384() {
+    check_sec1_both_parities(P256Point::generator());
+    check_sec1_both_parities(P384Point::generator());
+}
+
+#[test]
+fn sec1_rejects_malformed_lengths_p256_p384() {
+    check_sec1_rejects_bad_lengths(P256Point::generator());
+    check_sec1_rejects_bad_lengths(P384Point::generator());
+}

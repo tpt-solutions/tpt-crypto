@@ -1031,3 +1031,57 @@ mod window_mul_tests {
         assert!(a.ct_eq(&b).into_bool());
     }
 }
+
+/// Unit tests for the zcash flag handling (added after the mutation run, 2026-12-23).
+#[cfg(test)]
+mod zcash_flag_tests {
+    use super::*;
+
+    /// `(p-1)/2` is `HALF_P_LE`: that value is not lex-largest, the value one above is.
+    /// A `>=` comparison would accept the boundary.
+    #[test]
+    fn lex_largest_boundary_is_exclusive() {
+        let half = Fp::from_limbs(HALF_P_LE);
+        assert!(!fp_is_lex_largest(&half).into_bool());
+        let mut above = HALF_P_LE;
+        above[0] = above[0].wrapping_add(1);
+        assert!(fp_is_lex_largest(&Fp::from_limbs(above)).into_bool());
+    }
+
+    #[test]
+    fn g2_compressed_flags_and_infinity_are_checked() {
+        let g = G2::generator();
+        let enc = g.to_compressed();
+        assert_eq!(
+            G2::from_compressed(&enc)
+                .expect("generator decodes")
+                .to_compressed(),
+            enc
+        );
+        let neg_enc = g.neg().to_compressed();
+        assert_ne!(enc, neg_enc, "G and -G differ in the sign flag");
+        assert_eq!(
+            G2::from_compressed(&neg_enc)
+                .expect("-G decodes")
+                .to_compressed(),
+            neg_enc
+        );
+        let mut no_flag = enc;
+        no_flag[0] &= 0x7f;
+        assert!(
+            G2::from_compressed(&no_flag).is_none(),
+            "compression flag clear"
+        );
+        let inf = G2::identity().to_compressed();
+        assert!(
+            G2::from_compressed(&inf).is_some(),
+            "infinity encoding parses"
+        );
+        let mut inf_junk = inf;
+        inf_junk[95] = 1;
+        assert!(
+            G2::from_compressed(&inf_junk).is_none(),
+            "infinity with trailing bytes"
+        );
+    }
+}
