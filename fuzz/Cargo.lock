@@ -133,7 +133,6 @@ name = "tpt-crypto-hash"
 version = "0.1.0"
 dependencies = [
  "tpt-crypto-core",
- "tpt-crypto-ct",
 ]
 
 [[package]]
