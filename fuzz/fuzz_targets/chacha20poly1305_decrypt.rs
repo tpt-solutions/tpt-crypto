@@ -17,7 +17,10 @@ fuzz_target!(|data: &[u8]| {
     let cipher = ChaCha20Poly1305::new(&key);
     let aad_len = data.len().saturating_sub(48);
     let (ct_and_tag, aad) = data.split_at(aad_len);
-    let (ct, tag_bytes) = ct_and_tag.split_at(ct_and_tag.len() - 16);
+    let Some(ct_len) = ct_and_tag.len().checked_sub(16) else {
+        return;
+    };
+    let (ct, tag_bytes) = ct_and_tag.split_at(ct_len);
     let tag = match Tag::<16>::from_slice(tag_bytes) {
         Ok(t) => t,
         Err(_) => return,
